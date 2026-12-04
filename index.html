@@ -1,0 +1,995 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#000000">
+<title>RUPPELL BMX ACADEMY · 새 시안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+/* 배치: 국가대표 한 사람의 이름을 걸고 파는 경기 포스터. 검은 바탕, 각진 면, 화면마다 파란 면은 하나 */
+:root{
+  color-scheme:dark;
+  --black:#000000; --ink:#05070d; --ink-2:#0a0f1c; --card:#0A1228; --panel:#111D3D;
+  --line:#1c2a4a; --line-2:#2A4A8A; --sky:#A2CAFC; --ice:#D9EBFD;
+  --blue:#1F4FFF; --blue-hi:#3D6BFF; --white:#f4f8ff; --muted:#7f93b8; --go:#5fe3a1;
+  --f:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --navh:56px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{background:var(--ink);color:var(--white);font-family:var(--f);font-size:16px;line-height:1.65;word-break:keep-all;-webkit-font-smoothing:antialiased;margin:0;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--black)}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,p,ul,ol,figure{margin:0}
+ul,ol{padding:0;list-style:none}
+img{display:block}
+.in{max-width:1200px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pc{display:none}
+.nb{white-space:nowrap}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+
+/* 글자 */
+.d{font-size:clamp(30px,9.4vw,36px);font-weight:900;line-height:1.08;letter-spacing:-.02em}
+.h1{font-size:30px;font-weight:900;line-height:1.2;letter-spacing:-.02em}
+.h2{font-size:28px;font-weight:900;line-height:1.25;letter-spacing:-.01em}
+.h3{font-size:22px;font-weight:700;line-height:1.35}
+.lb{display:flex;align-items:center;gap:10px;color:var(--sky);font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;line-height:1.4}
+.lb::before{content:"";flex:none;width:24px;height:4px;background:var(--blue)}
+.sky{color:var(--sky)}
+
+/* 단추 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 24px;border:0;border-radius:2px;background:var(--blue);color:#fff;font:700 16px/1 var(--f);cursor:pointer;transition:background .15s}
+.btn:hover{background:var(--blue-hi)}
+.btn.ar::after{content:"→"}
+.btn.lt{background:var(--ice);color:var(--ink)}
+.btn.lt:hover{background:var(--sky)}
+.btn.full{display:flex;width:100%}
+
+/* 위 메뉴 */
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:rgba(0,0,0,.92)}
+.nav .in{height:var(--navh);display:flex;align-items:center;gap:24px}
+.nav .lg{display:flex;align-items:center;gap:10px;margin-right:auto}
+.nav .lg img{height:18px;width:auto}
+.nav .lg span{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.1em}
+.nav .mn{display:none;gap:32px;font-size:15px;font-weight:500;color:var(--ice)}
+.nav .mn a:hover{color:#fff}
+.nav .btn{display:none;height:36px;padding:0 14px;font-size:14px}
+
+/* 구역 */
+.sec{padding-block:72px}
+.sec.alt{background:var(--ink-2)}
+#why,#coach{scroll-margin-top:var(--navh)}
+.hd{display:flex;flex-direction:column;gap:12px;margin-bottom:32px}
+
+/* 홈 1: 포스터 */
+.hero{position:relative;background:var(--black);overflow:hidden}
+.hero .ph{width:100%;height:78vw;max-height:52vh;object-fit:cover;object-position:50% 0}
+.hero .fade{position:absolute;inset:0 0 auto;height:78vw;max-height:52vh;background:linear-gradient(180deg,rgba(0,0,0,0) 48%,#000 97%)}
+.hero .in{position:relative;margin-top:-64px;padding-bottom:24px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.hero .lb::before{display:none}
+.hero .lb{text-shadow:0 0 12px #000,0 0 4px #000}
+.doors{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:100%;margin-top:8px}
+.door{background:var(--card);min-height:96px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;transition:background .15s}
+.door:hover{background:var(--blue)}
+.door .w{display:none}
+.door .n{font-size:18px;font-weight:900;line-height:1.3}
+.door .p{display:flex;justify-content:space-between;align-items:baseline;gap:6px;color:var(--sky);font-size:14px;font-weight:700}
+.door:hover .p{color:#fff}
+
+/* 홈 2: 기록 띠 */
+.rec{background:var(--ink-2)}
+.cells{display:grid;gap:2px;background:var(--line)}
+.rec .cells>div{background:var(--ink-2);padding:20px 0;display:flex;flex-direction:column;gap:4px}
+.rec b{font-size:28px;font-weight:900;line-height:1.2}
+.rec span{color:var(--muted);font-size:14px;font-weight:500}
+
+/* 홈 3: 이유 */
+.why{display:grid;gap:32px}
+.why li{display:flex;flex-direction:column;gap:8px}
+.why i{font-style:normal;font-size:40px;font-weight:900;line-height:1;color:var(--line-2);font-variant-numeric:tabular-nums}
+.why p{color:var(--ice)}
+
+/* 홈 4: 코치 */
+.coach{background:var(--black)}
+.coach .ph{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:70% 30%}
+.coach .tx{padding-block:24px 32px;display:flex;flex-direction:column;gap:10px}
+.coach .nm{font-size:36px;font-weight:900;line-height:1.15;letter-spacing:-.02em}
+.coach .q{color:var(--ice);font-size:17px}
+.car{background:var(--black);padding-bottom:72px}
+.car .cells>div{background:var(--ink-2);padding:20px;display:flex;flex-direction:column;gap:4px}
+.car b{color:var(--sky);font-size:14px;font-weight:700}
+.car span{font-size:17px;font-weight:700;line-height:1.45}
+
+/* 파란 면 */
+.band{background:var(--blue);padding-block:56px}
+.band .in{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.band .big{font-size:40px;font-weight:900;line-height:1;color:var(--ice);font-variant-numeric:tabular-nums}
+.band p{color:var(--ice);max-width:34em}
+
+/* 앰버서더 */
+.amb{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.amb img{width:100%;aspect-ratio:1/1;object-fit:cover}
+.amb figcaption{padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.amb figcaption span{font-size:15px;font-weight:700;line-height:1.35}
+.amb figcaption small{display:block;color:var(--muted);font-size:12px;font-weight:500}
+.amb.s{max-width:244px}
+
+/* 이름 띠, 바닥 */
+.name{position:relative;background:var(--black);min-height:160px;display:flex;align-items:center;overflow:hidden}
+.name img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:80% 50%;opacity:.45}
+.name .in{position:relative;width:100%;padding-block:24px;display:flex;flex-direction:column;gap:6px}
+.name p{font-weight:500}
+.name .sl{color:var(--sky);font-weight:700}
+.foot{background:var(--black);color:var(--muted);font-size:13px}
+.foot .in{padding-block:32px;display:flex;flex-direction:column;gap:6px}
+
+/* 안쪽 화면 머리 */
+.vh{padding-block:32px 0}
+.vh .in{display:flex;flex-direction:column;gap:12px}
+.crumb{display:none}
+.vh .ld{color:var(--ice)}
+
+/* 종목 막대 */
+.tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;margin-top:12px}
+.tabs button,.tabs label{height:56px;border:0;border-radius:0;background:var(--panel);color:var(--ice);font:700 15px/1.25 var(--f);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 6px;text-align:center}
+.tabs button small{display:none;font-size:12px;font-weight:500;color:var(--muted)}
+.tabs button[aria-selected="true"],.tabs label:has(input:checked){background:var(--sky);color:var(--ink)}
+.tabs button[aria-selected="true"] small{color:#1c2a4a}
+.tabs input{position:absolute;opacity:0;pointer-events:none}
+.tabs label:has(input:focus-visible){outline:2px solid var(--sky);outline-offset:2px}
+
+/* 가격 사다리 */
+.ladder{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-top:16px}
+.ladder button{border:0;border-radius:0;background:var(--card);color:var(--white);font-family:var(--f);cursor:pointer;min-height:84px;padding:12px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:background .15s}
+.ladder button:hover{background:var(--panel)}
+.ladder button.one{background:var(--blue)}
+.ladder button.one:hover{background:var(--blue-hi)}
+.ladder span{font-size:11px;font-weight:700;color:var(--sky)}
+.ladder .one span{color:var(--ice)}
+.ladder b{font-size:clamp(20px,6.4vw,28px);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ladder b small{font-size:11px;font-weight:700;margin-left:1px}
+.lnote{margin-top:12px;color:var(--muted);font-size:14px;font-weight:500}
+.lnote+.lnote{margin-top:2px}
+.lnote b{color:var(--ice);font-weight:500}
+
+/* 종목 소개와 장소 */
+.intro{display:flex;flex-direction:column;gap:8px;margin-bottom:24px}
+.intro p{color:var(--ice)}
+.loc{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
+.loc .k{color:var(--sky);font-size:14px;font-weight:700;margin-bottom:8px}
+.loc .row{background:var(--card);min-height:56px;padding:8px 16px;display:flex;align-items:center;gap:12px;transition:background .15s}
+.loc a.row:hover{background:var(--panel)}
+.loc .row i{font-style:normal;color:var(--muted);font-size:14px;font-weight:500;flex:none}
+.loc .row b{font-weight:700;margin-right:auto}
+.loc .row em{font-style:normal;color:var(--sky);font-size:14px;font-weight:700;flex:none}
+.loc .nt{color:var(--muted);font-size:14px;font-weight:500;margin-top:10px}
+.far{display:inline-block;color:var(--sky);font-size:15px;font-weight:700;margin:12px 0 32px}
+.far:hover{color:#fff}
+
+/* 반 카드 */
+.cls{display:grid;gap:16px;align-items:start}
+.c{background:var(--card);padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0;scroll-margin-top:calc(var(--navh) + 16px)}
+.c .top{display:flex;align-items:center;gap:10px}
+.lv{display:flex;gap:3px}
+.lv i{width:10px;height:10px;background:var(--line-2)}
+.lv i.on{background:var(--sky)}
+.c .en{color:var(--sky);font-size:11px;font-weight:700;letter-spacing:.2em}
+.c .one{color:var(--ice);font-weight:500}
+.pr{display:flex;align-items:baseline;gap:6px;line-height:1}
+.pr b{font-size:40px;font-weight:900;font-variant-numeric:tabular-nums}
+.pr small{font-size:16px;font-weight:700;color:var(--sky)}
+.pr.wait{font-size:17px;font-weight:700;color:var(--ice);line-height:1.5}
+.tm{color:var(--ice);font-size:15px;font-weight:500}
+.min{color:var(--go);font-size:14px;font-weight:700}
+.lr{display:flex;flex-direction:column;gap:8px;padding-top:4px}
+.lr .k{color:var(--muted);font-size:14px;font-weight:500}
+.lr ul{display:flex;flex-direction:column;gap:6px}
+.lr li{display:flex;align-items:center;gap:10px;font-weight:500}
+.lr li::before{content:"";flex:none;width:4px;height:4px;background:var(--blue)}
+details summary{cursor:pointer;list-style:none;padding:12px 0;font-weight:700;color:var(--sky);display:flex;justify-content:space-between;align-items:center;gap:12px}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"▾"}
+details[open] summary::after{content:"▴"}
+.body{display:flex;flex-direction:column;gap:14px;padding-bottom:12px}
+.body p{color:var(--ice);font-size:15px}
+.body p b{color:var(--white)}
+ol.st{counter-reset:s;display:flex;flex-direction:column;gap:12px}
+ol.st li{counter-increment:s;display:grid;grid-template-columns:2em 1fr;gap:4px}
+ol.st li::before{content:counter(s,decimal-leading-zero);color:var(--sky);font-weight:900;font-variant-numeric:tabular-nums}
+ol.st b{display:block}
+ol.st span{color:var(--muted);font-size:14px}
+.c .btn{margin-top:auto}
+
+/* 루펠 원 */
+.one-p{background:var(--blue);padding:32px 20px;margin-top:16px;display:grid;gap:28px;scroll-margin-top:calc(var(--navh) + 16px)}
+.one-p .l{display:flex;flex-direction:column;gap:10px}
+.one-p .lb{color:var(--ice)}
+.one-p .lb::before{background:var(--ice)}
+.one-p .pr small,.one-p .tm{color:var(--ice)}
+.one-p .seat{color:var(--ice);font-size:15px;font-weight:700}
+.one-p .r{display:flex;flex-direction:column;gap:16px;align-items:flex-start}
+.one-p details{width:100%}
+.ben{display:flex;flex-direction:column;gap:14px}
+.ben b{display:block;font-size:17px}
+.ben span{color:var(--ice);font-size:15px}
+.one-p details summary{color:#fff}
+.one-p .body p{color:var(--ice)}
+
+/* 온라인 */
+.who{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.who .face{flex:none;width:40px;height:40px;border-radius:50%;background:#000 url(coach-waist.jpg) 50% 7%/250% auto no-repeat}
+.who span{color:var(--ice);font-weight:500}
+.who b{margin-left:auto;color:var(--sky);font-weight:700}
+.pane{display:grid;gap:20px}
+.pane .pp{aspect-ratio:4/3;overflow:hidden;background:var(--black)}
+.pane .pp img{width:100%;height:100%;object-fit:cover}
+.pane .tx{display:flex;flex-direction:column;gap:20px}
+.skills{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.skills li{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;line-height:1.4}
+.skills li::before{content:"";flex:none;width:6px;height:6px;background:var(--blue)}
+.steps{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:var(--line)}
+.steps li{background:var(--ink-2);padding:20px 12px 20px 0;display:flex;flex-direction:column;gap:6px}
+.steps li:nth-child(even){padding-left:16px}
+.steps i{font-style:normal;font-size:40px;font-weight:900;line-height:1;color:var(--line-2);font-variant-numeric:tabular-nums}
+.steps b{font-size:17px}
+.steps span{color:var(--ice);font-size:14px}
+.prices{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.prices li{background:var(--card);padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.prices li>b{font-size:16px}
+.prices li>span{color:var(--muted);font-size:14px;font-weight:500}
+.prices .pr{margin-top:10px}
+.prices .per{font-style:normal;color:var(--sky);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.pane.tall .pp{aspect-ratio:3/4}
+.prices .pr b{font-size:28px}
+.prices .pr small{font-size:14px}
+.prices a{margin-top:12px;color:var(--sky);font-weight:700;font-size:15px}
+.prices a:hover{color:#fff}
+
+/* 신청서 */
+.safe{background:var(--card);padding:16px;color:var(--ice);font-weight:500}
+.sum{background:var(--panel);padding:14px 16px;font-weight:700;margin-bottom:24px}
+form.ap{display:flex;flex-direction:column;gap:20px;max-width:640px}
+.grp{font-size:22px;font-weight:700;line-height:1.35;margin-top:20px;display:flex;gap:10px;align-items:baseline}
+.grp:first-child{margin-top:0}
+.grp i{font-style:normal;color:var(--sky);font-weight:900}
+.fl{display:flex;flex-direction:column;gap:8px}
+.fl>span,fieldset legend{font-size:15px;font-weight:700}
+.fl small{color:var(--muted);font-weight:500;margin-left:4px}
+input[type=text],input[type=tel],select,textarea{width:100%;height:52px;border:0;border-radius:0;background:var(--card);color:var(--white);font:400 16px/1.4 var(--f);padding:0 14px}
+textarea{height:112px;padding:14px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--sky);outline-offset:0}
+input::placeholder,textarea::placeholder{color:#5d6f93}
+select:disabled{color:var(--muted)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+fieldset legend{padding:0;margin-bottom:8px}
+fieldset .tabs{margin-top:0}
+.pk{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.pk label{position:relative;background:var(--card);padding:16px 14px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:background .15s}
+.pk label:hover{background:var(--panel)}
+.pk label:has(input:checked){background:var(--blue)}
+.pk label:has(input:focus-visible){outline:2px solid var(--sky);outline-offset:2px}
+.pk input{position:absolute;opacity:0;pointer-events:none}
+.pk b{font-size:15px}
+.pk i{font-style:normal;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
+#kid{display:flex;flex-direction:column;gap:20px}
+.hint{color:var(--muted);font-size:14px;font-weight:500}
+.check{display:flex;gap:10px;align-items:flex-start;color:var(--ice);font-size:15px}
+.check input{flex:none;width:20px;height:20px;margin:3px 0 0;accent-color:var(--blue)}
+.done{background:var(--card);padding:24px 20px;display:flex;flex-direction:column;gap:10px;align-items:flex-start;max-width:640px}
+.done b{font-size:22px}
+.done p{color:var(--ice)}
+
+/* 휴대폰 아래 고정 단추 */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(0,0,0,.94);padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar>div{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.bar>div.one1{grid-template-columns:1fr}
+.bar .btn{padding:0 8px}
+.bar .btn.dk{background:var(--panel)}
+.bar .btn.dk:hover{background:var(--line-2)}
+
+@media (min-width:900px){
+  :root{--navh:64px}
+  body{font-size:17px;padding-bottom:0}
+  .pc{display:revert}
+  .mo{display:none}
+  .in{padding-left:max(32px,env(safe-area-inset-left,0px));padding-right:max(32px,env(safe-area-inset-right,0px))}
+  .d{font-size:80px}
+  .h1{font-size:56px}
+  .h2{font-size:44px}
+  .h3{font-size:26px}
+  .lb{font-size:12px}
+  .btn{height:56px}
+  .nav .mn{display:flex}
+  .nav .btn{display:inline-flex}
+  .sec{padding-block:128px}
+  .hd{margin-bottom:48px}
+  .bar{display:none}
+
+  .hero{height:calc(100vh - 64px);min-height:760px;max-height:960px;display:flex;align-items:flex-end}
+  .hero .ph{position:absolute;top:0;left:50%;transform:translateX(-50%);height:100%;width:auto;max-width:none;max-height:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14%,#000 86%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 14%,#000 86%,transparent 100%)}
+  .hero .fade{height:100%;max-height:none;background:linear-gradient(180deg,rgba(0,0,0,0) 36%,rgba(0,0,0,.82) 54%,#000 78%)}
+  .hero .in{margin-top:0;width:100%;padding-bottom:48px;gap:24px}
+  .hero .lb::before{display:block}
+  .doors{max-width:960px;margin-top:16px}
+  .door{min-height:112px;padding:20px 28px;flex-direction:row;align-items:center;gap:16px}
+  .door .w{display:block;color:var(--muted);font-size:14px;font-weight:500}
+  .door:hover .w{color:var(--ice)}
+  .door .n{font-size:26px}
+  .door .p{font-size:20px;gap:14px;flex:none}
+
+  .rec .cells{grid-template-columns:repeat(3,1fr)}
+  .rec .cells>div{padding:40px 32px}
+  .rec .cells>div:first-child{padding-left:0}
+  .rec b{font-size:40px}
+  .why{grid-template-columns:repeat(3,1fr);gap:48px}
+  .why i{font-size:64px}
+  .why li{gap:16px}
+
+  .coach{position:relative;height:600px;overflow:hidden}
+  .coach .ph{position:absolute;inset:0;height:100%;aspect-ratio:auto;object-position:50% 15%}
+  .coach::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.9) 0%,rgba(0,0,0,.62) 38%,rgba(0,0,0,0) 68%)}
+  .coach .in{position:relative;z-index:1;height:100%;display:flex;align-items:center}
+  .coach .tx{padding:0;gap:16px}
+  .coach .nm{font-size:72px}
+  .coach .q{font-size:20px}
+  .car{padding-bottom:128px}
+  .car .cells{grid-template-columns:1fr 1fr}
+  .car .cells>div{padding:32px}
+  .car span{font-size:20px}
+
+  .band{padding-block:96px}
+  .band .big{font-size:64px}
+  .band .in{gap:20px}
+  .amb{gap:24px;max-width:960px}
+  .amb figcaption{flex-direction:row;gap:32px;padding-top:16px}
+  .amb figcaption span{font-size:17px}
+  .amb.s{max-width:424px}
+  .amb.s figcaption{flex-direction:column;gap:8px}
+  .amb.s figcaption span{font-size:15px}
+  .name{min-height:240px}
+  .name p{font-size:20px}
+  .foot .in{flex-direction:row;justify-content:space-between}
+
+  .vh{padding-block:64px 0}
+  .crumb{display:flex;gap:8px;color:var(--muted);font-size:14px;font-weight:500}
+  .crumb i{font-style:normal}
+  .crumb b{color:var(--ice);font-weight:500}
+  .crumb a:hover{color:#fff}
+  .tabs{margin-top:24px}
+  .tabs button,.tabs label{height:64px;font-size:17px}
+  .tabs button small{display:block}
+  .ladder button{min-height:112px;gap:8px}
+  .ladder span{font-size:14px}
+  .ladder b{font-size:40px}
+  .ladder b small{font-size:16px}
+  .intro{max-width:44em;margin-bottom:32px}
+  .loc{max-width:640px}
+  .cls{grid-template-columns:repeat(3,1fr);gap:24px}
+  .cls.two{grid-template-columns:repeat(2,1fr);max-width:800px}
+  .c{padding:32px}
+  .pr b{font-size:64px}
+  .pr small{font-size:20px}
+  .one-p{grid-template-columns:5fr 7fr;gap:64px;padding:64px;margin-top:24px}
+  .one-p .pr{margin-top:12px}
+
+  .pane{grid-template-columns:7fr 5fr;gap:48px;align-items:center}
+  .pane .pp{aspect-ratio:4/5;max-height:640px;width:100%}
+  .pane.tall{grid-template-columns:5fr 7fr}
+  .pane.tall .pp{aspect-ratio:3/4;max-height:none}
+  .pane .tx h2{font-size:36px}
+  .skills li{font-size:18px}
+  .pane .btn{align-self:flex-start}
+  .steps{grid-template-columns:repeat(4,1fr)}
+  .steps li,.steps li:nth-child(even){padding:32px 24px}
+  .steps li:first-child{padding-left:0}
+  .steps i{font-size:64px}
+  .steps b{font-size:20px}
+  .steps span{font-size:15px}
+  .prices{grid-template-columns:repeat(4,1fr)}
+  .prices li{padding:32px 24px}
+  .prices li>b{font-size:18px}
+  .prices .pr b{font-size:40px}
+  .prices .pr small{font-size:16px}
+  .safe{max-width:640px;padding:20px 24px}
+  .sum{max-width:640px}
+  .grp{font-size:26px;margin-top:32px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.door,.ladder button{transition:none}}
+</style>
+
+<header class="nav"><div class="in">
+  <a class="lg" href="#home" aria-label="루펠 처음 화면"><img src="logo.png" alt="RUPPELL"><span>시안</span></a>
+  <nav class="mn" aria-label="주 메뉴"><a href="#offline">정규 강습</a><a href="#online">온라인 코칭</a><a href="#coach">코치</a></nav>
+  <a class="btn" id="navcta" href="#apply-offline">정규 강습 신청</a>
+</div></header>
+
+<main id="v-home">
+  <section class="hero">
+    <img class="ph" src="coach-waist.jpg" alt="팔짱을 낀 이지호 헤드 코치">
+    <div class="fade"></div>
+    <div class="in">
+      <span class="lb"><span class="pc">RUPPELL BMX ACADEMY · </span>HEAD COACH 이지호</span>
+      <h1 class="d">국가대표 출신 코치가<br><span class="nb">직접 보고,</span><br class="mo"> <span class="sky nb">직접 고칩니다</span></h1>
+      <div class="doors">
+        <a class="door" href="#offline" data-ev="home-door-offline"><span><span class="w">직접 만나서 배웁니다 · 무료 레벨 테스트</span><b class="n">정규 강습</b></span><span class="p"><span>5주 20만 원부터</span><span>→</span></span></a>
+        <a class="door" href="#online" data-ev="home-door-online"><span><span class="w">멀리 살거나 혼자 연습한다면</span><b class="n">온라인 코칭</b></span><span class="p"><span>18,000원부터</span><span>→</span></span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="rec"><div class="in"><div class="cells">
+    <div><b>국가대표</b><span>전 BMX 프리스타일 · 대한체육회</span></div>
+    <div><b>국내 최초</b><span>아시아 선수권 대회 입상 · BMX 프리스타일</span></div>
+    <div><b>국가대표 코치</b><span>2023 하계 BMX 청소년</span></div>
+  </div></div></section>
+
+  <section class="sec" id="why"><div class="in">
+    <div class="hd"><span class="lb">WHY RUPPELL</span><h2 class="h2">루펠을 고르는 이유</h2></div>
+    <ol class="why">
+      <li><i>01</i><h3 class="h3">헤드 코치가 직접 봅니다</h3><p>수업도 영상 분석도 국가대표 출신 헤드 코치가 직접 합니다.</p></li>
+      <li><i>02</i><h3 class="h3">실력에 맞는 자리에서 시작합니다</h3><p>반은 타는 모습을 직접 보고 정합니다.</p></li>
+      <li><i>03</i><h3 class="h3">어디에 있든 배울 수 있습니다</h3><p>연습 영상을 보내면 보낸 당일 고칠 점을 알려 드립니다.</p></li>
+    </ol>
+  </div></section>
+
+  <section class="coach" id="coach">
+    <img class="ph" src="coach-air-jp.jpg" alt="BMX 프리스타일 대회에서 공중 기술을 하는 이지호 헤드 코치" loading="lazy">
+    <div class="in"><div class="tx">
+      <span class="lb">HEAD COACH · JIHO LEE</span>
+      <h2 class="nm">이지호 <span class="nb">헤드 코치</span></h2>
+      <p class="q">타 본 사람만 아는 디테일까지 잡아냅니다.</p>
+    </div></div>
+  </section>
+  <div class="car"><div class="in"><div class="cells">
+    <div><b>2024</b><span>춘천 인터내셔널 BMX 프리스타일 챔피언십 우승 (국내 최초)</span></div>
+    <div><b>2024</b><span>BMX 프리스타일 한국 내셔널 챔피언</span></div>
+    <div><b>국가 자격</b><span>전문스포츠지도사 2급</span></div>
+    <div><b>학력</b><span>경희대학교 스포츠지도학과</span></div>
+  </div></div></div>
+
+  <section class="band"><div class="in">
+    <span class="big">무료 30분</span>
+    <h2 class="h2">어느 반이 맞는지<br>헤드 코치가 직접 보고 정합니다</h2>
+    <p>타 본 적이 있다면 무료 레벨 테스트(30분)를 받습니다. 처음이라면 <span class="nb">입문·초급반에서</span> 시작합니다.</p>
+    <a class="btn lt ar" href="#apply-offline" data-ev="home-leveltest">레벨 테스트 신청하기</a>
+  </div></section>
+
+  <section class="sec alt"><div class="in">
+    <div class="hd"><span class="lb">TEAM RUPPELL</span><h2 class="h2">루펠 앰버서더</h2></div>
+    <div class="amb">
+      <figure><img src="amb-sinai.jpg" alt="루펠 앰버서더 SINAI OH" loading="lazy"><figcaption><span>아시안게임 출전<small>2026 Nagoya</small></span><span>UCI 월드컵 7위<small>2024 Montpellier, France</small></span></figcaption></figure>
+      <figure><img src="amb-sion.jpg" alt="루펠 앰버서더 SION OH" loading="lazy"><figcaption><span>국가대표 <span class="nb">선발전 1위</span><small>2026 · 3차</small></span><span>한국 챔피언십 우승<small>2023 · UCI 공인</small></span></figcaption></figure>
+    </div>
+  </div></section>
+
+  <section class="name">
+    <img src="eagle-cloud.jpg" alt="" loading="lazy">
+    <div class="in">
+      <p>RUPPELL은 세상에서 가장 높이 나는 새, <span class="nb">루펠 독수리에서</span> 온 이름입니다.</p>
+      <p class="sl">Heading to the top, staying at the top.</p>
+    </div>
+  </section>
+</main>
+
+<main id="v-offline" hidden>
+  <div class="vh"><div class="in">
+    <nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><i>/</i><b>정규 강습</b></nav>
+    <h1 class="h1">정규 강습</h1>
+    <p class="ld">반은 헤드 코치가 타는 모습을 직접 보고 정합니다.</p>
+    <div class="tabs" role="tablist" id="tabs-off">
+      <button role="tab" aria-selected="true" data-tab="off-free"><b>BMX 프리스타일</b><small>화려한 기술과 점프</small></button>
+      <button role="tab" aria-selected="false" data-tab="off-race"><b>BMX 레이싱</b><small>0.1초의 속도 승부</small></button>
+      <button role="tab" aria-selected="false" data-tab="off-bal"><b>밸런스바이크</b><small>1 ~ 7세</small></button>
+    </div>
+    <div id="lad">
+      <div class="ladder">
+        <button type="button" data-i="0"><span>입문·초급</span><b>20<small>만 원</small></b></button>
+        <button type="button" data-i="1"><span>중급</span><b>30<small>만 원</small></b></button>
+        <button type="button" data-i="2"><span>엘리트</span><b>50<small>만 원</small></b></button>
+        <button type="button" data-i="3" class="one"><span>루펠 원</span><b>100<small>만 원</small></b></button>
+      </div>
+      <p class="lnote">모든 반 주 1회 · 5주 과정 <span class="nb">(입문·초급, 중급 2시간</span> / <span class="nb">엘리트, 루펠 원 2시간 30분)</span></p>
+      <p class="lnote"><b>처음이라면 입문·초급반에서 시작합니다.</b> 타 본 적이 있다면 <span class="nb">무료 레벨 테스트(30분)로</span> 반을 정합니다.</p>
+    </div>
+    <p class="lnote" id="lad-bal" hidden>수강료는 장소 확정 후 안내합니다</p>
+  </div></div>
+
+  <section class="sec" style="padding-top:40px"><div class="in">
+
+    <div id="off-free">
+      <div class="intro"><h3 class="h3 pc">동계 종목에 비유하면 피겨스케이팅입니다.</h3><p class="pc">60초 동안 선수가 직접 구성한 동선 위에서 기술의 완성도를 겨룹니다. 창의력과 체력을 함께 기릅니다.</p><p class="mo">60초 동안 기술의 완성도를 겨룹니다. <b>동계 종목에 비유하면 피겨스케이팅입니다.</b></p></div>
+      <div class="loc"><span class="k">훈련 장소</span>
+        <a class="row" href="https://naver.me/5T0Wzndn" target="_blank" rel="noopener"><i>수원</i><b>여기산 X게임장</b><em>지도 ↗</em></a>
+        <a class="row" href="https://naver.me/GVV6gOXE" target="_blank" rel="noopener"><i>안산</i><b>호수공원 스케이트파크</b><em>지도 ↗</em></a>
+        <span class="nt">정확한 장소는 상담 때 안내합니다</span>
+      </div>
+      <a class="far" href="#online">멀어도 배우는 온라인 코칭 →</a>
+      <div class="cls">
+        <article class="c">
+          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span class="en">BEGINNER CLASS</span></div>
+          <h3 class="h3">입문·초급반</h3>
+          <p class="one">BMX가 처음이어도 혼자 파크를 탈 때까지</p>
+          <p class="pr"><b>20</b><small>만 원</small></p>
+          <p class="tm">주 1회 2시간 · 5주</p>
+          <p class="min">3명이 모이면 개강</p>
+          <div class="lr"><span class="k">배우는 것</span><ul><li>바니홉 · 메뉴얼</li><li>펌핑</li><li>첫 점프</li></ul></div>
+          <details><summary>교육 과정 보기</summary><div class="body">
+            <p>처음부터 파크에 들어가지 않습니다. 평지에서 서서 타는 법부터 배웁니다.</p>
+            <ol class="st">
+              <li><div><b>평지에서 서서 타기</b><span>BMX에 몸을 맞춥니다</span></div></li>
+              <li><div><b>자전거 띄우기</b><span>바니홉, 메뉴얼, 홉핑</span></div></li>
+              <li><div><b>파크 타기</b><span>펌핑, 페그 스톨, 기물 오르기</span></div></li>
+              <li><div><b>첫 점프</b><span>점프대와 쿼터에서 단계적으로 높입니다</span></div></li>
+            </ol>
+            <p><b>이 반의 목표</b> 혼자 파크를 타는 것을 목표로 합니다. 베이직 에어를 안정시키고 원풋, 원핸드까지 익힙니다.</p>
+          </div></details>
+          <a class="btn full ar pick" href="#apply-offline" data-c="입문·초급반 · 5주 20만 원">이 반 신청하기</a>
+        </article>
+        <article class="c">
+          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span class="en">INTERMEDIATE CLASS</span></div>
+          <h3 class="h3">중급반</h3>
+          <p class="one">점프 한 번에 기술 하나, 백플립까지</p>
+          <p class="pr"><b>30</b><small>만 원</small></p>
+          <p class="tm">주 1회 2시간 · 5주</p>
+          <p class="min">2명이 모이면 개강</p>
+          <div class="lr"><span class="k">배우는 것</span><ul><li>180 · 360</li><li>바스핀 · 테일휩</li><li>백플립 · 플레어</li></ul></div>
+          <details><summary>교육 과정 보기</summary><div class="body">
+            <p><span class="nb">입문·초급반</span> 과정을 마쳤거나 그에 준하는 실력의 학생이 시작합니다. 한 번의 점프에 하나의 기술을 구사하는 단일 트릭을 배웁니다.</p>
+            <ol class="st">
+              <li><div><b>회전 기술</b><span>180, 360</span></div></li>
+              <li><div><b>점프대 기술</b><span>노핸드, 바스핀, 테일휩</span></div></li>
+              <li><div><b>쿼터 기술</b><span>쿼터 에어 노핸드, 바스핀, 테일휩</span></div></li>
+              <li><div><b>플립 기술</b><span>백플립, 플레어</span></div></li>
+            </ol>
+            <p><b>이 반의 목표</b> 점프대와 쿼터에서 기술 하나하나를 안정적으로 구사하는 것을 목표로 합니다. 백플립과 플레어까지 연습합니다.</p>
+          </div></details>
+          <a class="btn full ar pick" href="#apply-offline" data-c="중급반 · 5주 30만 원">이 반 신청하기</a>
+        </article>
+        <article class="c">
+          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="en">ELITE CLASS</span></div>
+          <h3 class="h3">엘리트반</h3>
+          <p class="one">점프 한 번에 기술 둘 이상, 대회 무대까지</p>
+          <p class="pr"><b>50</b><small>만 원</small></p>
+          <p class="tm">주말 주 1회 2시간 30분 · 5주</p>
+          <p class="min">1명이어도 개강</p>
+          <div class="lr"><span class="k">포함</span><ul><li>무제한 온라인 피드백</li><li>평일 개인 운동 프로그램</li><li>5회마다 레슨 일지</li></ul></div>
+          <details><summary>교육 과정 보기</summary><div class="body">
+            <p>중급반 과정을 마쳤거나 그에 준하는 실력의 선수가 시작합니다. 한 번의 점프에 두 가지 이상의 기술을 구성하는 콤보 트릭을 배웁니다. 훈련은 선수마다 다르게 설계합니다.</p>
+            <ol class="st">
+              <li><div><b>콤보 기술</b><span>백플립 테일휩, 테일휩 투 바스핀, 플레어 테일휩</span></div></li>
+              <li><div><b>선수 맞춤 훈련</b><span>라이딩 스타일을 분석해 강점은 살리고 약점은 보완합니다</span></div></li>
+              <li><div><b>대회 준비</b><span>시즌에는 대회와 경기력에 집중합니다</span></div></li>
+              <li><div><b>무제한 온라인 피드백과 개인 운동 프로그램</b><span>연습 영상을 보내면 횟수 제한 없이 피드백하고, 선수별 운동 계획을 드립니다</span></div></li>
+            </ol>
+            <p><b>더 큰 무대</b> UCI C1, FISE World Series 같은 해외 대회와 동계·하계 해외 전지훈련을 준비합니다. 일정마다 필요한 인원과 비용을 먼저 안내하고, 인원이 모이면 떠납니다. 함께 가는 선수가 많을수록 한 선수의 부담이 줄어듭니다.</p>
+          </div></details>
+          <a class="btn full ar pick" href="#apply-offline" data-c="엘리트반 · 5주 50만 원">이 반 신청하기</a>
+        </article>
+      </div>
+    </div>
+
+    <div id="off-race" hidden>
+      <div class="intro"><h3 class="h3 pc">동계 종목에 비유하면 쇼트트랙입니다.</h3><p class="pc">여러 선수가 동시에 출발해 굴곡과 코너로 이루어진 트랙에서 순위를 겨룹니다. 순발력과 판단력을 함께 기릅니다.</p><p class="mo">여러 선수가 동시에 출발해 순위를 겨룹니다. <b>동계 종목에 비유하면 쇼트트랙입니다.</b></p></div>
+      <div class="loc"><span class="k">훈련 장소</span>
+        <a class="row" href="https://naver.me/FmGBwZen" target="_blank" rel="noopener"><i>서울</i><b>난지 BMX 레이싱장</b><em>지도 ↗</em></a>
+        <span class="nt">대회를 앞두면 대회 트랙에 맞춰 훈련합니다</span>
+      </div>
+      <a class="far" href="#online">멀어도 배우는 온라인 코칭 →</a>
+      <div class="cls">
+        <article class="c">
+          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span class="en">BEGINNER CLASS</span></div>
+          <h3 class="h3">입문·초급반</h3>
+          <p class="one">BMX가 처음이어도 혼자 트랙을 탈 때까지</p>
+          <p class="pr"><b>20</b><small>만 원</small></p>
+          <p class="tm">주 1회 2시간 · 5주</p>
+          <p class="min">4명이 모이면 개강</p>
+          <div class="lr"><span class="k">배우는 것</span><ul><li>펌핑</li><li>코너링</li><li>게이트</li></ul></div>
+          <details><summary>교육 과정 보기</summary><div class="body">
+            <p>처음부터 트랙에 들어가지 않습니다. 평지에서 서서 타는 법부터 배웁니다.</p>
+            <ol class="st">
+              <li><div><b>평지 기본기</b><span>서서 타기, 스탠딩, 바니홉, 메뉴얼, 홉핑</span></div></li>
+              <li><div><b>펌핑</b><span>페달을 밟지 않고 트랙의 굴곡으로 속도를 만듭니다</span></div></li>
+              <li><div><b>코너링</b><span>자세와 시선 처리</span></div></li>
+              <li><div><b>게이트</b><span>출발 기본 자세</span></div></li>
+            </ol>
+            <p><b>이 반의 목표</b> 혼자 트랙을 타는 것을 목표로 합니다. 게이트 기본 자세로 출발하고, 펌핑으로 속도를 만들고, 코너를 자세와 시선으로 돌아 나가는 법을 익힙니다.</p>
+          </div></details>
+          <a class="btn full ar pick" href="#apply-offline" data-c="입문·초급반 · 5주 20만 원">이 반 신청하기</a>
+        </article>
+        <article class="c">
+          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span class="en">INTERMEDIATE CLASS</span></div>
+          <h3 class="h3">중급반</h3>
+          <p class="one">트랙을 타는 단계에서, 빠르게 타는 단계로</p>
+          <p class="pr"><b>30</b><small>만 원</small></p>
+          <p class="tm">주 1회 2시간 · 5주</p>
+          <p class="min">3명이 모이면 개강</p>
+          <div class="lr"><span class="k">배우는 것</span><ul><li>메뉴얼 · 점프</li><li>스프린트</li><li>실전 상황 훈련</li></ul></div>
+          <details><summary>교육 과정 보기</summary><div class="body">
+            <p>혼자 트랙을 타는 학생이 시작합니다. 새 기술 <span class="nb">두 가지를</span> 배우고, 기본기 <span class="nb">세 가지를</span> 다듬습니다.</p>
+            <ol class="st">
+              <li><div><b>메뉴얼 · 점프</b><span>트랙의 굴곡에서 메뉴얼과 점프를 구사합니다</span></div></li>
+              <li><div><b>게이트</b><span>빠르게 출발하는 법을 배웁니다</span></div></li>
+              <li><div><b>스프린트</b><span>흔들리지 않는 자세로 속도를 냅니다</span></div></li>
+              <li><div><b>코너</b><span>세부 자세를 교정합니다</span></div></li>
+              <li><div><b>실전 상황 훈련</b><span>대회 상황별 대응을 익힙니다</span></div></li>
+            </ol>
+            <p><b>이 반의 목표</b> 대회 출전을 목표로 합니다.</p>
+          </div></details>
+          <a class="btn full ar pick" href="#apply-offline" data-c="중급반 · 5주 30만 원">이 반 신청하기</a>
+        </article>
+        <article class="c">
+          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="en">ELITE CLASS</span></div>
+          <h3 class="h3">엘리트반</h3>
+          <p class="one">0.1초를 줄이고, 1m를 앞서는 디테일</p>
+          <p class="pr"><b>50</b><small>만 원</small></p>
+          <p class="tm">주말 주 1회 2시간 30분 · 5주</p>
+          <p class="min">2명이 모이면 개강</p>
+          <div class="lr"><span class="k">포함</span><ul><li>무제한 온라인 피드백</li><li>평일 개인 운동 프로그램</li><li>5회마다 레슨 일지</li></ul></div>
+          <details><summary>교육 과정 보기</summary><div class="body">
+            <p>중급반 과정을 마쳤거나 그에 준하는 실력의 선수가 시작합니다. 기술은 이미 갖춘 단계입니다. 승부는 디테일에서 갈립니다.</p>
+            <ol class="st">
+              <li><div><b>고난도 기술</b><span>두 개 이상의 굴곡을 넘는 점프, 연속 메뉴얼, 점프와 메뉴얼의 응용</span></div></li>
+              <li><div><b>전 구간 정교화</b><span>게이트, 스프린트, 코너, 점프, 메뉴얼을 처음부터 다시 다듬습니다</span></div></li>
+              <li><div><b>0.1초의 디테일</b><span>착지 후 펌핑, 코너에서의 빠른 판단, 코너 탈출 후 페달링 타이밍</span></div></li>
+              <li><div><b>무제한 온라인 피드백과 개인 운동 프로그램</b><span>연습 영상을 보내면 횟수 제한 없이 피드백하고, 선수별 피지컬 관리 계획을 드립니다</span></div></li>
+            </ol>
+            <p><b>목표</b> 대회 포디움을 목표로 훈련합니다.</p>
+          </div></details>
+          <a class="btn full ar pick" href="#apply-offline" data-c="엘리트반 · 5주 50만 원">이 반 신청하기</a>
+        </article>
+      </div>
+    </div>
+
+    <div id="off-bal" hidden>
+      <div class="cls two">
+        <article class="c">
+          <div class="top"><span class="en">BALANCE BIKE · AGE 1-3</span></div>
+          <h3 class="h3">밸런스바이크반 1 ~ 3세</h3>
+          <p class="pr wait">수강료는 장소 확정 후 안내</p>
+          <a class="btn full ar pick" href="#apply-offline" data-c="밸런스바이크반 1 ~ 3세">이 반 신청하기</a>
+        </article>
+        <article class="c">
+          <div class="top"><span class="en">BALANCE BIKE · AGE 4-7</span></div>
+          <h3 class="h3">밸런스바이크반 4 ~ 7세</h3>
+          <p class="pr wait">수강료는 장소 확정 후 안내</p>
+          <a class="btn full ar pick" href="#apply-offline" data-c="밸런스바이크반 4 ~ 7세">이 반 신청하기</a>
+        </article>
+      </div>
+    </div>
+
+    <div class="one-p" id="one">
+      <div class="l">
+        <span class="lb">RUPPELL ONE</span>
+        <h2 class="h2">루펠 원</h2>
+        <p class="h3">단 한 분을 위한 자리</p>
+        <p class="pr"><b>100</b><small>만 원</small></p>
+        <p class="tm">주 1회 2시간 30분 · 5주</p>
+        <p class="seat">종목당 정원 1명 · 1자리 남음</p>
+      </div>
+      <div class="r">
+        <ul class="ben">
+          <li><b>끝까지 1:1</b><span>다른 문의가 와도 받지 않습니다</span></li>
+          <li><b>일정 우선권</b><span>매주 요일과 시간을 가장 먼저 정합니다</span></li>
+          <li><b>매 수업 영상 레슨 일지</b><span>그날의 주행 영상과 다음 과제를 매번 기록합니다</span></li>
+        </ul>
+        <details><summary>루펠 원 자세히 보기</summary><div class="body">
+          <p>헤드 코치가 <span id="one-disc">프리스타일</span>에서 단 한 분만 맡습니다. 실력은 묻지 않습니다.</p>
+          <ul class="ben">
+            <li><b>헤드 코치 직통 연락</b></li>
+            <li><b>5회마다 면담</b><span>헤드 코치가 직접 만나 진행 상황을 설명합니다</span></li>
+            <li><b>목표 맞춤 훈련 계획</b><span>목표에서 역산해 설계한 개인 훈련 계획</span></li>
+            <li><b>무제한 온라인 피드백과 개인 운동 프로그램</b></li>
+          </ul>
+          <p>정원은 종목마다 1명입니다. 한 분이 들어오시면 그분이 그만두실 때까지 자리가 나지 않습니다.</p>
+        </div></details>
+        <a class="btn lt ar pick" href="#apply-offline" data-c="루펠 원 · 5주 100만 원" data-ev="one-apply">루펠 원 신청하기</a>
+      </div>
+    </div>
+  </div></section>
+
+  <section class="sec alt" style="padding-block:56px"><div class="in">
+    <div class="hd" style="margin-bottom:20px"><h3 class="h3">루펠 앰버서더</h3></div>
+    <div class="amb s">
+      <figure><img src="amb-sinai.jpg" alt="루펠 앰버서더 SINAI OH" loading="lazy"><figcaption><span>아시안게임 출전<small>2026 Nagoya</small></span></figcaption></figure>
+      <figure><img src="amb-sion.jpg" alt="루펠 앰버서더 SION OH" loading="lazy"><figcaption><span>국가대표 <span class="nb">선발전 1위</span><small>2026 · 3차</small></span></figcaption></figure>
+    </div>
+  </div></section>
+</main>
+
+<main id="v-online" hidden>
+  <div class="vh"><div class="in">
+    <nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><i>/</i><b>온라인 코칭</b></nav>
+    <h1 class="h1" style="font-size:clamp(28px,4.2vw,56px)">연습 영상을 보내면,<br><span class="nb">보낸 당일 고칠 점을</span><br class="mo"> 알려 드립니다</h1>
+    <div class="who"><i class="face" role="img" aria-label="이지호 헤드 코치"></i><span>헤드 코치가 직접 분석합니다</span><b class="nb">1건 18,000원부터</b></div>
+    <div class="tabs" role="tablist" id="tabs-on">
+      <button role="tab" aria-selected="true" data-tab="on-mtb"><b>MTB</b><small>기본기부터 점프까지</small></button>
+      <button role="tab" aria-selected="false" data-tab="on-free"><b>BMX 프리스타일</b><small>화려한 기술과 점프</small></button>
+      <button role="tab" aria-selected="false" data-tab="on-race"><b>BMX 레이싱</b><small>0.1초의 속도 승부</small></button>
+    </div>
+  </div></div>
+
+  <section class="sec" style="padding-top:24px"><div class="in">
+    <div id="on-mtb" class="pane">
+      <div class="pp"><img src="coach-mtb-flip.jpg" alt="MTB 백플립을 하는 이지호 헤드 코치" style="object-position:56% 50%"></div>
+      <div class="tx"><h2 class="h2">평지 기본 트릭부터 <span class="nb">에어 기술까지</span></h2>
+        <ul class="skills"><li>스탠딩</li><li>홉핑</li><li>바니홉</li><li>메뉴얼</li><li>윌리</li><li>베이직 에어</li></ul>
+        <a class="btn ar" href="#apply-online">MTB 온라인 코칭 신청하기</a></div>
+    </div>
+    <div id="on-free" class="pane" hidden>
+      <div class="pp"><img src="coach-air-jp.jpg" alt="BMX 프리스타일 대회에서 공중 기술을 하는 이지호 헤드 코치" style="object-position:64% 30%" loading="lazy"></div>
+      <div class="tx"><h2 class="h2">기본기부터 <span class="nb">대회 런까지</span></h2>
+        <ul class="skills"><li>펌핑 · 메뉴얼 · 바니홉</li><li>베이직 에어 · 쿼터 에어</li><li>360 · 백플립</li><li>바스핀 · 테일휩</li><li>대회 런 구성과 콤보</li></ul>
+        <a class="btn ar" href="#apply-online">BMX 프리스타일 온라인 코칭 신청하기</a></div>
+    </div>
+    <div id="on-race" class="pane tall" hidden>
+      <div class="pp"><img src="coach-racing-air-815.webp" alt="BMX 레이싱 대회에서 점프하는 이지호 헤드 코치" loading="lazy"></div>
+      <div class="tx"><h2 class="h2">기본기부터 기록을 줄이는 <span class="nb">노하우까지</span></h2>
+        <ul class="skills"><li>펌핑 · 평지 기본기</li><li>점프 · 메뉴얼</li><li>게이트</li><li>대회 분석과 보완점 찾기</li></ul>
+        <a class="btn ar" href="#apply-online">BMX 레이싱 온라인 코칭 신청하기</a></div>
+    </div>
+  </div></section>
+
+  <section class="sec alt"><div class="in">
+    <div class="hd"><h2 class="h2">신청부터 피드백까지 4단계</h2></div>
+    <ol class="steps">
+      <li><i>01</i><b>신청</b><span><span class="pc">신청서를 쓰면 헤드 코치가 연락해 결제를 안내합니다</span><span class="mo">신청서를 쓰면 헤드 코치가 연락합니다</span></span></li>
+      <li><i>02</i><b>영상 전송</b><span><span class="pc">연습 영상을 카카오톡이나 문자로 보냅니다</span><span class="mo">카카오톡이나 문자로 보냅니다</span></span></li>
+      <li><i>03</i><b>당일 피드백</b><span><span class="pc">가장 먼저 고칠 점, 맞춤 연습 방법, 다음 연습 방향을 받습니다</span><span class="mo">고칠 점과 연습 방법을 받습니다</span></span></li>
+      <li><i>04</i><b>연습 후 다시 전송</b><span><span class="pc">고친 뒤 다시 찍어 변화를 확인합니다</span><span class="mo">다시 찍어 변화를 확인합니다</span></span></li>
+    </ol>
+  </div></section>
+
+  <section class="sec"><div class="in">
+    <div class="hd"><h2 class="h2">필요한 만큼만 고릅니다</h2></div>
+    <ul class="prices">
+      <li><b>1개월 매일 코칭</b><span>매일 1건</span><p class="pr"><b>149,000</b><small>원</small></p><em class="per">&nbsp;</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="1개월" aria-label="1개월 매일 코칭 신청">신청 →</a></li>
+      <li><b>5건 묶음</b><span>기술 하나를 끝까지 봅니다</span><p class="pr"><b>69,000</b><small>원</small></p><em class="per">건당 13,800원</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="5건" aria-label="5건 묶음 신청">신청 →</a></li>
+      <li><b>3건 묶음</b><span>교정 → 재촬영 → 재확인</span><p class="pr"><b>45,000</b><small>원</small></p><em class="per">건당 15,000원</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="3건" aria-label="3건 묶음 신청">신청 →</a></li>
+      <li><b>1건 피드백</b><span>영상 1건 정밀 피드백</span><p class="pr"><b>18,000</b><small>원</small></p><em class="per">&nbsp;</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="1건" aria-label="1건 피드백 신청">신청 →</a></li>
+    </ul>
+  </div></section>
+
+  <section class="band"><div class="in">
+    <h2 class="h2">수원·안산·서울에서는<br>직접 만나서 배웁니다</h2>
+    <p>엘리트반과 루펠 원에는 온라인 피드백이 횟수 제한 없이 들어 있습니다.</p>
+    <a class="btn lt ar" href="#offline">정규 강습 보기</a>
+  </div></section>
+</main>
+
+<main id="v-apply-offline" hidden>
+  <div class="vh"><div class="in">
+    <nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><i>/</i><a href="#offline">정규 강습</a><i>/</i><b>신청</b></nav>
+    <h1 class="h1">정규 강습 신청</h1>
+    <p class="safe">신청해도 바로 결제되지 않습니다. 헤드 코치가 직접 연락해 반과 일정을 안내합니다.</p>
+  </div></div>
+  <section class="sec" style="padding-top:24px"><div class="in">
+    <p class="sum" id="sum-off" hidden></p>
+    <form class="ap" id="f-off" novalidate>
+      <h2 class="grp"><i>1</i>무엇을 배울까요</h2>
+      <label class="fl"><span>종목</span>
+        <select id="o-disc" name="discipline" required><option value="">골라 주십시오</option><option>BMX 프리스타일</option><option>BMX 레이싱</option><option>밸런스바이크</option></select></label>
+      <label class="fl"><span>원하는 반</span>
+        <select id="o-class" name="class" required disabled><option value="">종목을 먼저 골라 주십시오</option></select></label>
+      <p class="hint" style="margin-top:-8px">타 본 적이 있다면 최종 반은 레벨 테스트 후 헤드 코치가 확정합니다.</p>
+      <h2 class="grp"><i>2</i>누가 배울까요</h2>
+      <label class="fl"><span>배우는 분 이름</span><input id="o-child" type="text" name="child" maxlength="20" placeholder="김루펠" required autocomplete="off"></label>
+      <label class="fl"><span>배우는 분 나이 <small>만 나이</small></span><input id="o-age" type="text" name="age" inputmode="numeric" maxlength="2" placeholder="9" required></label>
+      <label class="fl"><span>자전거·BMX 타 본 기간</span>
+        <select id="o-exp" name="exp"><option>처음</option><option>6개월 미만</option><option>6개월 ~ 1년</option><option>1 ~ 3년</option><option>3년 이상</option></select></label>
+      <h2 class="grp"><i>3</i>어떻게 연락드릴까요</h2>
+      <label class="fl"><span>보호자 이름 <small>미성년자만</small></span><input id="o-parent" type="text" name="parent" maxlength="20" placeholder="김보호" autocomplete="name"></label>
+      <label class="fl"><span>연락받을 휴대폰 번호</span><input id="o-phone" type="tel" name="phone" inputmode="numeric" maxlength="13" placeholder="010-1234-5678" required autocomplete="tel"></label>
+      <label class="fl"><span>루펠을 어디서 알게 되셨습니까</span>
+        <select id="o-source" name="source"><option value="">골라 주십시오</option><option>소개</option><option>인스타그램</option><option>검색</option><option>광고</option><option>지나가다 봄</option><option>기타</option></select></label>
+      <label class="fl"><span>헤드 코치에게 하고 싶은 말 <small>선택</small></span><textarea id="o-memo" name="memo" maxlength="300" placeholder="예: 주말 오전 수업 희망 / 친구와 함께 신청"></textarea></label>
+      <label class="check"><input id="o-agree" type="checkbox" required><span>상담 연락을 위해 이름과 연락처를 수집하는 데 동의합니다.</span></label>
+      <button class="btn full" type="submit">신청서 보내기</button>
+      <p class="hint">보내면 헤드 코치가 확인한 뒤 연락드립니다.</p>
+    </form>
+    <div class="done" hidden><b>시안 화면입니다</b><p>지금은 실제로 접수되지 않았습니다. 정식으로 만들 때 지금 쓰는 신청 시트에 연결합니다.</p><a class="btn" href="#home">처음 화면으로</a></div>
+  </div></section>
+</main>
+
+<main id="v-apply-online" hidden>
+  <div class="vh"><div class="in">
+    <nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><i>/</i><a href="#online">온라인 코칭</a><i>/</i><b>신청</b></nav>
+    <h1 class="h1">온라인 코칭 신청</h1>
+    <p class="safe">신청해도 바로 결제되지 않습니다. 헤드 코치가 연락해 결제와 영상 보내는 방법을 안내합니다.</p>
+  </div></div>
+  <section class="sec" style="padding-top:24px"><div class="in">
+    <form class="ap" id="f-on" novalidate>
+      <fieldset><legend>원하는 상품</legend><div class="pk">
+        <label><input id="n-p4" type="radio" name="product" value="1개월" required><b>1개월 매일 코칭</b><i>149,000원</i></label>
+        <label><input id="n-p3" type="radio" name="product" value="5건"><b>5건 묶음</b><i>69,000원</i></label>
+        <label><input id="n-p2" type="radio" name="product" value="3건"><b>3건 묶음</b><i>45,000원</i></label>
+        <label><input id="n-p1" type="radio" name="product" value="1건"><b>1건 피드백</b><i>18,000원</i></label>
+      </div><p class="hint" id="p-err" hidden style="color:var(--sky);margin-top:8px">상품을 하나 골라 주십시오.</p></fieldset>
+      <label class="fl"><span>종목</span>
+        <select id="n-bike" name="bike" required><option value="">골라 주십시오</option><option>MTB</option><option>BMX 프리스타일</option><option>BMX 레이싱</option></select></label>
+      <label class="fl"><span>이름</span><input id="n-name" type="text" name="name" maxlength="20" placeholder="김루펠" required autocomplete="name"></label>
+      <label class="fl"><span>연락받을 휴대폰 번호</span><input id="n-phone" type="tel" name="phone" inputmode="numeric" maxlength="13" placeholder="010-1234-5678" required autocomplete="tel"></label>
+      <fieldset><legend>누가 배웁니까</legend><div class="tabs">
+        <label><input id="n-t1" type="radio" name="target" value="본인" checked>본인</label>
+        <label><input id="n-t2" type="radio" name="target" value="자녀">자녀</label>
+      </div></fieldset>
+      <div id="kid" hidden>
+        <label class="fl"><span>아이 이름</span><input id="n-cname" type="text" name="childName" maxlength="20" placeholder="김루펠" autocomplete="off"></label>
+        <label class="fl"><span>아이 나이 <small>만 나이</small></span><input id="n-cage" type="text" name="childAge" inputmode="numeric" maxlength="2" placeholder="9"></label>
+      </div>
+      <label class="fl"><span>라이딩 경력</span>
+        <select id="n-exp" name="exp"><option>처음</option><option>6개월 미만</option><option>6개월 ~ 1년</option><option>1 ~ 3년</option><option>3년 이상</option></select></label>
+      <label class="fl"><span>배우고 싶은 기술 <small>선택</small></span><input id="n-skill" type="text" name="skill" maxlength="60" placeholder="예: 바니홉, 메뉴얼"></label>
+      <label class="fl"><span>루펠을 어디서 알게 되셨습니까</span>
+        <select id="n-source" name="source"><option value="">골라 주십시오</option><option>소개</option><option>인스타그램</option><option>검색</option><option>광고</option><option>기타</option></select></label>
+      <label class="check"><input id="n-safe" type="checkbox" required><span>연습은 보호 장비를 착용하고 안전한 곳에서 하겠습니다.</span></label>
+      <label class="check"><input id="n-agree" type="checkbox" required><span>상담 연락을 위해 이름과 연락처를 수집하는 데 동의합니다.</span></label>
+      <button class="btn full" type="submit">신청서 보내기</button>
+      <p class="hint">보내면 헤드 코치가 확인한 뒤 연락드립니다.</p>
+    </form>
+    <div class="done" hidden><b>시안 화면입니다</b><p>지금은 실제로 접수되지 않았습니다. 정식으로 만들 때 지금 쓰는 신청 시트에 연결합니다.</p><a class="btn" href="#home">처음 화면으로</a></div>
+  </div></section>
+</main>
+
+<footer class="foot"><div class="in">
+  <span>RUPPELL BMX ACADEMY · <span class="nb">문의 010-7485-8084</span> · <span class="nb">인스타그램 @ruppell_bmx_team</span></span>
+  <span>사업자등록번호 675-54-01021</span>
+</div></footer>
+
+<div class="bar">
+  <div id="bar-home"><a class="btn" href="#offline">정규 강습</a><a class="btn dk" href="#online">온라인 코칭</a></div>
+  <div id="bar-offline" class="one1" hidden><a class="btn" href="#apply-offline">정규 강습 신청하기</a></div>
+  <div id="bar-online" class="one1" hidden><a class="btn" href="#apply-online">온라인 코칭 신청하기</a></div>
+</div>
+
+<script>
+(function(){
+  var views=["home","offline","online","apply-offline","apply-online"];
+  var $=function(q,r){return (r||document).querySelector(q);};
+  var $$=function(q,r){return [].slice.call((r||document).querySelectorAll(q));};
+  var pend=null;
+
+  /* 화면 바꾸기 */
+  function route(){
+    var h=(location.hash||"#home").slice(1);
+    var anchor=(h==="why"||h==="coach");
+    var v=views.indexOf(h)>=0?h:"home";
+    var hasBar=false;
+    views.forEach(function(n){
+      document.getElementById("v-"+n).hidden = n!==v;
+      var b=document.getElementById("bar-"+n);
+      if(b){ b.hidden = n!==v; if(n===v) hasBar=true; }
+    });
+    $(".bar").hidden=!hasBar;
+    document.body.style.paddingBottom=hasBar?"":"0";
+    var a=$("#navcta");
+    if(v==="online"||v==="apply-online"){a.href="#apply-online";a.textContent="온라인 코칭 신청";}
+    else{a.href="#apply-offline";a.textContent="정규 강습 신청";}
+    a.hidden=(v==="apply-offline"||v==="apply-online");
+    if(anchor){var el=document.getElementById(h); if(el) el.scrollIntoView();}
+    else window.scrollTo(0,0);
+    if(v==="apply-offline"||v==="apply-online"){
+      var f=$("#v-"+v+" form.ap");
+      if(f.hidden){f.reset(); f.hidden=false; f.nextElementSibling.hidden=true; $("#kid").hidden=true; if(v==="apply-offline") fillClass();}
+      prefill(v);
+    }
+    if(v==="offline") equalize();
+  }
+
+  /* 종목 막대 */
+  $$(".tabs[role=tablist]").forEach(function(g){
+    var bs=$$("button",g);
+    bs.forEach(function(b){b.addEventListener("click",function(){
+      bs.forEach(function(x){
+        var on=x===b; x.setAttribute("aria-selected",on?"true":"false");
+        document.getElementById(x.dataset.tab).hidden=!on;
+      });
+      if(g.id==="tabs-off") offTab(b.dataset.tab);
+    });});
+  });
+  function offTab(id){
+    var bal=id==="off-bal";
+    $("#lad").hidden=bal; $("#lad-bal").hidden=!bal; $("#one").hidden=bal;
+    $("#one-disc").textContent=id==="off-race"?"레이싱":"프리스타일";
+    equalize();
+  }
+
+  /* 가격 사다리: 누르면 그 반으로 내려갑니다 */
+  $$(".ladder button").forEach(function(b){b.addEventListener("click",function(){
+    var i=+b.dataset.i, t;
+    if(i===3) t=$("#one");
+    else{
+      var on=$("#tabs-off button[aria-selected=true]");
+      t=$$("#"+on.dataset.tab+" .c")[i];
+    }
+    if(t) t.scrollIntoView({block:"start"});
+  });});
+
+  /* 컴퓨터에서 반 카드 세 장의 키를 맞춥니다. 펼친 카드만 길어집니다 */
+  function equalize(){
+    ["off-free","off-race"].forEach(function(id){
+      var cs=$$("#"+id+" .c");
+      cs.forEach(function(c){c.style.minHeight="";});
+      if(!window.matchMedia||!matchMedia("(min-width:900px)").matches) return;
+      if(cs.some(function(c){return $("details",c).open;})) return;
+      var h=0; cs.forEach(function(c){h=Math.max(h,c.offsetHeight);});
+      if(h) cs.forEach(function(c){c.style.minHeight=h+"px";});
+    });
+  }
+  window.addEventListener("resize",equalize);
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(equalize);
+
+  /* 정규 강습 신청서: 종목에 맞는 반만 보여 줍니다 */
+  var d=$("#o-disc"), c=$("#o-class"), sum=$("#sum-off");
+  var lv=["잘 모르겠습니다 (레벨 테스트 후 결정)","입문·초급반 · 5주 20만 원","중급반 · 5주 30만 원","엘리트반 · 5주 50만 원","루펠 원 · 5주 100만 원"];
+  var map={"BMX 프리스타일":lv,"BMX 레이싱":lv,"밸런스바이크":["밸런스바이크반 1 ~ 3세","밸런스바이크반 4 ~ 7세"]};
+  var time={"입문·초급반":"주 1회 2시간","중급반":"주 1회 2시간","엘리트반":"주말 주 1회 2시간 30분","루펠 원":"주 1회 2시간 30분"};
+  function fillClass(){
+    var list=map[d.value]||[];
+    c.innerHTML="";
+    var o=document.createElement("option");o.value="";o.textContent=list.length?"골라 주십시오":"종목을 먼저 골라 주십시오";c.appendChild(o);
+    list.forEach(function(t){var e=document.createElement("option");e.textContent=t;c.appendChild(e);});
+    c.disabled=!list.length;
+    summary();
+  }
+  function summary(){
+    var v=c.value, t="";
+    if(d.value&&v&&v.indexOf("잘 모르겠습니다")<0){
+      t=(d.value==="밸런스바이크"?"":d.value+" · ")+v;
+      var k=v.split(" · ")[0]; if(time[k]) t+=" · "+time[k];
+    }
+    sum.textContent=t; sum.hidden=!t;
+  }
+  d.addEventListener("change",fillClass);
+  c.addEventListener("change",summary);
+
+  /* 보고 있던 종목과 누른 반·상품이 신청서에 미리 골라져 있게 합니다 */
+  var M={"off-free":"BMX 프리스타일","off-race":"BMX 레이싱","off-bal":"밸런스바이크","on-mtb":"MTB","on-free":"BMX 프리스타일","on-race":"BMX 레이싱"};
+  document.addEventListener("click",function(e){
+    var a=e.target.closest&&e.target.closest("a.pick");
+    if(a) pend={c:a.getAttribute("data-c"),p:a.getAttribute("data-p")};
+  });
+  function prefill(v){
+    var off=v==="apply-offline";
+    var t=$((off?"#tabs-off":"#tabs-on")+" button[aria-selected=true]");
+    var sel=off?d:$("#n-bike");
+    var val=t&&M[t.dataset.tab];
+    if(val&&sel.value!==val){sel.value=val; if(off) fillClass();}
+    if(pend){
+      if(pend.c){c.value=pend.c; summary();}
+      if(pend.p){var r=$('input[name=product][value="'+pend.p+'"]'); if(r){r.checked=true; $("#p-err").hidden=true;}}
+      pend=null;
+    }
+  }
+
+  /* 온라인 신청서: 자녀를 고르면 아이 칸이 열립니다 */
+  $$("input[name=target]").forEach(function(r){
+    r.addEventListener("change",function(){
+      var kid=$("input[name=target]:checked").value==="자녀";
+      $("#kid").hidden=!kid; $("#n-cname").required=kid; $("#n-cage").required=kid;
+    });
+  });
+  $$("input[name=product]").forEach(function(r){r.addEventListener("change",function(){$("#p-err").hidden=true;});});
+
+  /* 신청서 보내기 (시안: 실제로 보내지 않습니다) */
+  $$("form.ap").forEach(function(f){
+    f.addEventListener("submit",function(e){
+      e.preventDefault();
+      if(f.id==="f-on"&&!$("input[name=product]:checked")){
+        $("#p-err").hidden=false; $("#p-err").scrollIntoView({block:"center"}); return;
+      }
+      if(!f.checkValidity()){ f.reportValidity(); return; }
+      f.hidden=true; f.nextElementSibling.hidden=false; sum.hidden=true; window.scrollTo(0,0);
+    });
+  });
+
+  $(".nav .lg").addEventListener("click",function(e){
+    e.preventDefault();
+    if(location.hash!=="#home") location.hash="#home"; else route();
+    window.scrollTo(0,0);
+  });
+  window.addEventListener("hashchange",route); route();
+})();
+</script>
