@@ -183,7 +183,7 @@ img{display:block}
 .pr small{font-size:16px;font-weight:700;color:var(--sky)}
 .pr.wait{font-size:17px;font-weight:700;color:var(--ice);line-height:1.5}
 .tm{color:var(--ice);font-size:15px;font-weight:500}
-.min{color:var(--go);font-size:14px;font-weight:700}
+.min{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:14px;font-weight:700}.min span,.one-p .seat span{color:var(--muted);font-weight:500}.min b{color:var(--go);margin-right:10px}.one-p .seat{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}.one-p .seat span{color:var(--ice);opacity:.8}.one-p .seat b{margin-right:10px}
 .lr{display:flex;flex-direction:column;gap:8px;padding-top:4px}
 .lr .k{color:var(--muted);font-size:14px;font-weight:500}
 .lr ul{display:flex;flex-direction:column;gap:6px}
@@ -398,6 +398,7 @@ fieldset .tabs{margin-top:0}
   .grp{font-size:26px;margin-top:32px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.door,.ladder button{transition:none}}
+.c .one{text-wrap:balance}@media(min-width:901px){.cls .c .one{min-height:56px}}
 </style>
 
 <header class="nav"><div class="in">
@@ -500,7 +501,7 @@ fieldset .tabs{margin-top:0}
   <section class="sec" style="padding-top:40px"><div class="in">
 
     <div id="off-free">
-      <div class="intro"><h3 class="h3 pc">동계 종목에 비유하면 피겨스케이팅입니다.</h3><p class="pc">60초 동안 선수가 직접 구성한 동선 위에서 기술의 완성도를 겨룹니다. 창의력과 체력을 함께 기릅니다.</p><p class="mo">60초 동안 기술의 완성도를 겨룹니다. <b>동계 종목에 비유하면 피겨스케이팅입니다.</b></p></div>
+      <div class="intro"><h3 class="h3 pc">구조물에서 점프와 공중 묘기를 펼치는 익스트림 스포츠의 대표 종목입니다.</h3><p class="mo"><b>구조물에서 점프와 공중 묘기를 펼치는 익스트림 스포츠의 대표 종목입니다.</b></p></div>
       <div class="loc"><span class="k">훈련 장소</span>
         <a class="row" href="https://naver.me/5T0Wzndn" target="_blank" rel="noopener"><i>수원</i><b>여기산 X게임장</b><em>지도 ↗</em></a>
         <a class="row" href="https://naver.me/GVV6gOXE" target="_blank" rel="noopener"><i>안산</i><b>호수공원 스케이트파크</b><em>지도 ↗</em></a>
@@ -514,17 +515,18 @@ fieldset .tabs{margin-top:0}
           <p class="one">BMX가 처음이어도 혼자 파크를 탈 때까지</p>
           <p class="pr"><b>20</b><small>만 원</small></p>
           <p class="tm">주 1회 2시간 · 5주</p>
-          <p class="min">3명이 모이면 개강</p>
+          <p class="min"><span>최소 인원</span><b>3명</b><span>현재 인원</span><b class="now" data-now="beginner">0명</b></p>
           <div class="lr"><span class="k">배우는 것</span><ul><li>바니홉 · 메뉴얼</li><li>펌핑</li><li>첫 점프</li></ul></div>
           <details><summary>교육 과정 보기</summary><div class="body">
-            <p>처음부터 파크에 들어가지 않습니다. 평지에서 서서 타는 법부터 배웁니다.</p>
+            <p>BMX는 바퀴가 작고 안장이 낮아, 처음에는 서서 타는 것부터 어색합니다. 그래서 첫날부터 파크에 들어가지 않습니다.</p>
             <ol class="st">
-              <li><div><b>평지에서 서서 타기</b><span>BMX에 몸을 맞춥니다</span></div></li>
-              <li><div><b>자전거 띄우기</b><span>바니홉, 메뉴얼, 홉핑</span></div></li>
-              <li><div><b>파크 타기</b><span>펌핑, 페그 스톨, 기물 오르기</span></div></li>
-              <li><div><b>첫 점프</b><span>점프대와 쿼터에서 단계적으로 높입니다</span></div></li>
+              <li><div><b>BMX와 친해지기</b><span>서서 타는 주행</span></div></li>
+              <li><div><b>평지 기본 기술</b><span>바니홉, 메뉴얼, 홉핑</span></div></li>
+              <li><div><b>파크 들어가기</b><span>펌핑, 기물 오르내리기</span></div></li>
+              <li><div><b>페그 스톨과 점프</b><span>초급반의 마지막 과정입니다</span></div></li>
             </ol>
-            <p><b>이 반의 목표</b> 혼자 파크를 타는 것을 목표로 합니다. 베이직 에어를 안정시키고 원풋, 원핸드까지 익힙니다.</p>
+            <p><b>5주에 다 되지는 않습니다.</b> 5주는 결제 단위입니다.</p>
+            <p><b>이 반의 목표</b> 혼자 파크를 타고, 박스 점프대를 깔끔하게 넘는 것입니다. 점프를 할 수 있으며 간단한 기술인 원풋, 원핸드까지 배웁니다.</p>
           </div></details>
           <a class="btn full ar pick" href="#apply-offline" data-c="입문·초급반 · 5주 20만 원">이 반 신청하기</a>
         </article>
@@ -534,27 +536,27 @@ fieldset .tabs{margin-top:0}
           <p class="one">점프 한 번에 기술 하나, 백플립까지</p>
           <p class="pr"><b>30</b><small>만 원</small></p>
           <p class="tm">주 1회 2시간 · 5주</p>
-          <p class="min">2명이 모이면 개강</p>
+          <p class="min"><span>최소 인원</span><b>2명</b><span>현재 인원</span><b class="now" data-now="intermediate">0명</b></p>
           <div class="lr"><span class="k">배우는 것</span><ul><li>180 · 360</li><li>바스핀 · 테일휩</li><li>백플립 · 플레어</li></ul></div>
           <details><summary>교육 과정 보기</summary><div class="body">
-            <p><span class="nb">입문·초급반</span> 과정을 마쳤거나 그에 준하는 실력의 학생이 시작합니다. 한 번의 점프에 하나의 기술을 구사하는 단일 트릭을 배웁니다.</p>
+            <p><span class="nb">입문·초급반</span> 과정을 마쳤거나 그에 준하는 실력의 학생이 시작합니다. 점프 한 번에 기술 하나를 하는 단일 트릭을 배웁니다.</p>
             <ol class="st">
               <li><div><b>회전 기술</b><span>180, 360</span></div></li>
               <li><div><b>점프대 기술</b><span>노핸드, 바스핀, 테일휩</span></div></li>
               <li><div><b>쿼터 기술</b><span>쿼터 에어 노핸드, 바스핀, 테일휩</span></div></li>
               <li><div><b>플립 기술</b><span>백플립, 플레어</span></div></li>
             </ol>
-            <p><b>이 반의 목표</b> 점프대와 쿼터에서 기술 하나하나를 안정적으로 구사하는 것을 목표로 합니다. 백플립과 플레어까지 연습합니다.</p>
+            <p><b>이 반의 목표</b> 쿼터와 점프대에서 단일 기술을 구사하는 것을 목표로 하며 백플립과 플레어까지 배웁니다.</p>
           </div></details>
           <a class="btn full ar pick" href="#apply-offline" data-c="중급반 · 5주 30만 원">이 반 신청하기</a>
         </article>
         <article class="c">
           <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="en">ELITE CLASS</span></div>
           <h3 class="h3">엘리트반</h3>
-          <p class="one">점프 한 번에 기술 둘 이상, 대회 무대까지</p>
+          <p class="one">한 번의 점프에 2개 이상의 기술, 대회 무대까지</p>
           <p class="pr"><b>50</b><small>만 원</small></p>
           <p class="tm">주말 주 1회 2시간 30분 · 5주</p>
-          <p class="min">1명이어도 개강</p>
+          <p class="min"><span>최소 인원</span><b>1명</b><span>현재 인원</span><b class="now" data-now="elite">1명</b></p>
           <div class="lr"><span class="k">포함</span><ul><li>무제한 온라인 피드백</li><li>평일 개인 운동 프로그램</li><li>5회마다 레슨 일지</li></ul></div>
           <details><summary>교육 과정 보기</summary><div class="body">
             <p>중급반 과정을 마쳤거나 그에 준하는 실력의 선수가 시작합니다. 한 번의 점프에 두 가지 이상의 기술을 구성하는 콤보 트릭을 배웁니다. 훈련은 선수마다 다르게 설계합니다.</p>
@@ -585,7 +587,7 @@ fieldset .tabs{margin-top:0}
           <p class="one">BMX가 처음이어도 혼자 트랙을 탈 때까지</p>
           <p class="pr"><b>20</b><small>만 원</small></p>
           <p class="tm">주 1회 2시간 · 5주</p>
-          <p class="min">4명이 모이면 개강</p>
+          <p class="min"><span>최소 인원</span><b>4명</b><span>현재 인원</span><b class="now" data-now="">0명</b></p>
           <div class="lr"><span class="k">배우는 것</span><ul><li>펌핑</li><li>코너링</li><li>게이트</li></ul></div>
           <details><summary>교육 과정 보기</summary><div class="body">
             <p>처음부터 트랙에 들어가지 않습니다. 평지에서 서서 타는 법부터 배웁니다.</p>
@@ -605,7 +607,7 @@ fieldset .tabs{margin-top:0}
           <p class="one">트랙을 타는 단계에서, 빠르게 타는 단계로</p>
           <p class="pr"><b>30</b><small>만 원</small></p>
           <p class="tm">주 1회 2시간 · 5주</p>
-          <p class="min">3명이 모이면 개강</p>
+          <p class="min"><span>최소 인원</span><b>3명</b><span>현재 인원</span><b class="now" data-now="">0명</b></p>
           <div class="lr"><span class="k">배우는 것</span><ul><li>메뉴얼 · 점프</li><li>스프린트</li><li>실전 상황 훈련</li></ul></div>
           <details><summary>교육 과정 보기</summary><div class="body">
             <p>혼자 트랙을 타는 학생이 시작합니다. 새 기술 <span class="nb">두 가지를</span> 배우고, 기본기 <span class="nb">세 가지를</span> 다듬습니다.</p>
@@ -626,7 +628,7 @@ fieldset .tabs{margin-top:0}
           <p class="one">0.1초를 줄이고, 1m를 앞서는 디테일</p>
           <p class="pr"><b>50</b><small>만 원</small></p>
           <p class="tm">주말 주 1회 2시간 30분 · 5주</p>
-          <p class="min">2명이 모이면 개강</p>
+          <p class="min"><span>최소 인원</span><b>2명</b><span>현재 인원</span><b class="now" data-now="">0명</b></p>
           <div class="lr"><span class="k">포함</span><ul><li>무제한 온라인 피드백</li><li>평일 개인 운동 프로그램</li><li>5회마다 레슨 일지</li></ul></div>
           <details><summary>교육 과정 보기</summary><div class="body">
             <p>중급반 과정을 마쳤거나 그에 준하는 실력의 선수가 시작합니다. 기술은 이미 갖춘 단계입니다. 승부는 디테일에서 갈립니다.</p>
@@ -667,7 +669,7 @@ fieldset .tabs{margin-top:0}
         <p class="h3">단 한 분을 위한 자리</p>
         <p class="pr"><b>100</b><small>만 원</small></p>
         <p class="tm">주 1회 2시간 30분 · 5주</p>
-        <p class="seat">종목당 정원 1명 · 1자리 남음</p>
+        <p class="seat"><span>종목당 정원</span><b>1명</b><span>현재 인원</span><b>0명</b></p>
       </div>
       <div class="r">
         <ul class="ben">
@@ -992,4 +994,7 @@ fieldset .tabs{margin-top:0}
   });
   window.addEventListener("hashchange",route); route();
 })();
+
+/* 현재 인원: 기존 신청 시트의 확인된 인원을 불러옵니다(실패하면 적어 둔 숫자 그대로). */
+(function(){try{fetch("https://script.google.com/macros/s/AKfycbyAHc_ZuLV9lMXSAKRLZ6i7nqeuODrxMstkMf6Q0OgrNrAdxP4pWmNscIB-s2fxB1s/exec").then(function(r){return r.json()}).then(function(d){if(!d||!d.counts)return;document.querySelectorAll("[data-now]").forEach(function(e){var n=d.counts[e.getAttribute("data-now")];if(typeof n==="number")e.textContent=n+"명"})}).catch(function(){})}catch(e){}})();
 </script>
