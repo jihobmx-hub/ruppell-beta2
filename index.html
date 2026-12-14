@@ -57,11 +57,27 @@ img{display:block}
 .nav .mn{display:none;gap:32px;font-size:15px;font-weight:500;color:var(--ice)}
 .nav .mn a:hover{color:#fff}
 .nav .btn{display:none;height:36px;padding:0 14px;font-size:14px}
+.nav .mb{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px;border:0;border-radius:2px;background:var(--panel);color:var(--ice);font:700 14px/1 var(--f);cursor:pointer;margin-left:-8px}
+.nav .mb:hover{background:var(--line-2)}
+.nav .mb i{width:16px;height:2px;background:currentColor;box-shadow:0 -5px 0 currentColor,0 5px 0 currentColor}
+.side-bg{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6)}
+.side{position:fixed;top:0;right:0;bottom:0;z-index:41;width:min(320px,86vw);background:var(--card);border-left:4px solid var(--blue);display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px));overflow-y:auto}
+.side[hidden],.side-bg[hidden]{display:none}
+.side .sh{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-bottom:8px}
+.side .sx{height:40px;padding:0 14px;border:0;border-radius:2px;background:var(--panel);color:var(--ice);font:500 14px/1 var(--f);cursor:pointer}
+.side .sx:hover{background:var(--line-2)}
+.side nav{display:flex;flex-direction:column}
+.side nav a{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px;font-size:17px;font-weight:700;color:var(--white);background:linear-gradient(var(--line),var(--line)) top/100% 2px no-repeat}
+.side nav a:hover{color:var(--sky)}
+.side nav em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--ink);background:var(--sky);padding:3px 8px}
+.side .sa{display:grid;gap:4px;margin-top:auto;padding-top:24px}
+.side .sa .btn.dk{background:var(--panel)}
+.side .sa .btn.dk:hover{background:var(--line-2)}
 
 /* 구역 */
 .sec{padding-block:72px}
 .sec.alt{background:var(--ink-2)}
-#why,#coach{scroll-margin-top:var(--navh)}
+#why,#coach,#amb{scroll-margin-top:var(--navh)}
 .hd{display:flex;flex-direction:column;gap:12px;margin-bottom:32px}
 
 /* 홈 1: 포스터 */
@@ -405,9 +421,23 @@ fieldset .tabs{margin-top:0}
 
 <header class="nav"><div class="in">
   <a class="lg" href="#home" aria-label="루펠 처음 화면"><img src="logo.png" alt="RUPPELL"><span>시안</span></a>
-  <nav class="mn" aria-label="주 메뉴"><a href="#offline">정규 강습</a><a href="#online">온라인 코칭</a><a href="#coach">코치</a></nav>
+  <nav class="mn" aria-label="주 메뉴"><a href="#offline">정규 강습</a><a href="#online">온라인 코칭</a><a href="#coach">코치</a><a href="video/">영상 분석</a></nav>
   <a class="btn" id="navcta" href="#apply-offline">정규 강습 신청</a>
+  <button class="mb" id="mbtn" type="button" aria-expanded="false" aria-controls="side"><i></i>메뉴</button>
 </div></header>
+<div class="side-bg" id="sidebg" hidden></div>
+<aside class="side" id="side" aria-label="전체 메뉴" hidden>
+  <div class="sh"><span class="lb">MENU</span><button class="sx" id="sclose" type="button">닫기</button></div>
+  <nav>
+    <a href="#offline">정규 강습</a>
+    <a href="#online">온라인 코칭</a>
+    <a href="#coach">헤드 코치 소개</a>
+    <a href="#amb">루펠 앰버서더</a>
+    <a href="#why">Why RUPPELL</a>
+    <a href="video/">영상 분석 <em>베타</em></a>
+  </nav>
+  <div class="sa"><a class="btn" href="#apply-offline">정규 강습 신청</a><a class="btn dk" href="#apply-online">온라인 코칭 신청</a></div>
+</aside>
 
 <main id="v-home">
   <section class="hero">
@@ -460,7 +490,7 @@ fieldset .tabs{margin-top:0}
     <a class="btn lt ar" href="#apply-offline" data-ev="home-leveltest">레벨 테스트 신청하기</a>
   </div></section>
 
-  <section class="sec alt"><div class="in">
+  <section class="sec alt" id="amb"><div class="in">
     <div class="hd"><span class="lb">TEAM RUPPELL</span><h2 class="h2">루펠 앰버서더</h2></div>
     <div class="amb">
       <figure><img src="amb-sinai.jpg" alt="루펠 앰버서더 SINAI OH" loading="lazy"><figcaption><span>아시안게임 출전<small>2026 Nagoya</small></span><span>UCI 월드컵 7위<small>2024 Montpellier, France</small></span></figcaption></figure>
@@ -859,7 +889,7 @@ fieldset .tabs{margin-top:0}
   /* 화면 바꾸기 */
   function route(){
     var h=(location.hash||"#home").slice(1);
-    var anchor=(h==="why"||h==="coach");
+    var anchor=(h==="why"||h==="coach"||h==="amb");
     var v=views.indexOf(h)>=0?h:"home";
     var hasBar=false;
     views.forEach(function(n){
@@ -996,6 +1026,18 @@ fieldset .tabs{margin-top:0}
     window.scrollTo(0,0);
   });
   window.addEventListener("hashchange",route); route();
+
+  /* 사이드 메뉴 */
+  var mb=$("#mbtn"), side=$("#side"), sbg=$("#sidebg");
+  function sOpen(){side.hidden=false;sbg.hidden=false;mb.setAttribute("aria-expanded","true");document.body.style.overflow="hidden";$("#sclose").focus();}
+  function sClose(){side.hidden=true;sbg.hidden=true;mb.setAttribute("aria-expanded","false");document.body.style.overflow="";}
+  mb.addEventListener("click",sOpen); sbg.addEventListener("click",sClose); $("#sclose").addEventListener("click",sClose);
+  side.addEventListener("click",function(e){
+    var a=e.target.closest("a"); if(!a) return;
+    sClose();
+    if(a.getAttribute("href")===location.hash){ e.preventDefault(); route(); }   /* 지금 보는 곳을 다시 눌러도 그 자리로 갑니다 */
+  });
+  document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&!side.hidden){ sClose(); mb.focus(); } });
 })();
 
 /* 현재 인원: 기존 신청 시트의 확인된 인원을 불러옵니다(실패하면 적어 둔 숫자 그대로). */
