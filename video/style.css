@@ -122,3 +122,9 @@ label.tg input:focus-visible+.sw{outline:3px solid var(--sky);outline-offset:2px
   #time{min-width:92px;font-size:12px}
   footer{padding:4px 16px 24px}
 }
+
+/* 좁은 폰(420px 이하): 로고·이름·시험판 표시가 한 줄에 들어가게 영어 줄을 숨기고 로고를 줄인다 (2026-12-14) */
+@media (max-width:420px){
+  header .ht .lb{display:none}
+  header img{height:18px}
+}
