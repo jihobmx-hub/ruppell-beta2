@@ -1,6 +1,6 @@
 import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.webgpu.min.mjs";
 ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
-import { FilesetResolver, ObjectDetector } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/vision_bundle.mjs";
+import { FilesetResolver, ObjectDetector } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs";
 
 const $ = id => document.getElementById(id);
 const video = $('vid'), pic = $('pic'), cv = $('cv');
@@ -53,7 +53,7 @@ async function getParts(url, n, tries){
 const PHONE = matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 820;
 async function init(){
   try{
-    const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm");
+    const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm");
     const make = async (Cls, opts) => {
       try{ return await Cls.createFromOptions(vision, { ...opts, baseOptions:{ ...opts.baseOptions, delegate:'GPU' } }); }
       catch(e){ return await Cls.createFromOptions(vision, { ...opts, baseOptions:{ ...opts.baseOptions, delegate:'CPU' } }); }

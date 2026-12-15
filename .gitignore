@@ -3,3 +3,7 @@ test.html
 .DS_Store
 node_modules/
 .playwright-mcp/
+test-results/
+playwright-report/
+.env
+.env.*

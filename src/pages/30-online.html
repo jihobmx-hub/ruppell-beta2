@@ -1,0 +1,62 @@
+
+<main id="v-online" hidden>
+  <div class="vh"><div class="in">
+    <nav class="crumb" aria-label="현재 위치"><a href="#home">홈</a><i>/</i><b>온라인 코칭</b></nav>
+    <h1 class="h1" style="font-size:clamp(28px,4.2vw,56px)">연습 영상을 보내면,<br><span class="nb">보낸 당일 고칠 점을</span><br class="mo"> 알려 드립니다</h1>
+    <div class="who"><span>국가대표 출신 헤드 코치가 직접 봅니다</span><b class="nb">첫 영상 1건 무료</b></div>
+    <div class="tabs" role="tablist" id="tabs-on">
+      <button role="tab" aria-selected="true" data-tab="on-mtb"><b>MTB</b><small>기본기부터 점프까지</small></button>
+      <button role="tab" aria-selected="false" data-tab="on-free"><b>BMX 프리스타일</b><small>화려한 기술과 점프</small></button>
+      <button role="tab" aria-selected="false" data-tab="on-race"><b>BMX 레이싱</b><small>0.1초의 속도 승부</small></button>
+    </div>
+  </div></div>
+
+  <section class="sec" style="padding-top:24px"><div class="in">
+    <div id="on-mtb" class="pane">
+      <div class="pp"><img src="coach-mtb-flip.jpg" alt="MTB 백플립을 하는 이지호 헤드 코치" style="object-position:56% 50%"></div>
+      <div class="tx"><h2 class="h2">평지 기본 트릭부터 <span class="nb">에어 기술까지</span></h2>
+        <ul class="skills"><li>스탠딩</li><li>홉핑</li><li>바니홉</li><li>메뉴얼</li><li>윌리</li><li>베이직 에어</li></ul>
+        <a class="btn ar" href="#apply-online">MTB 온라인 코칭 신청하기</a></div>
+    </div>
+    <div id="on-free" class="pane" hidden>
+      <div class="pp"><img src="coach-air-jp.jpg" alt="BMX 프리스타일 대회에서 공중 기술을 하는 이지호 헤드 코치" style="object-position:64% 30%" loading="lazy"></div>
+      <div class="tx"><h2 class="h2">기본기부터 <span class="nb">대회 런까지</span></h2>
+        <ul class="skills"><li>펌핑 · 메뉴얼 · 바니홉</li><li>베이직 에어 · 쿼터 에어</li><li>360 · 백플립</li><li>바스핀 · 테일휩</li><li>대회 런 구성과 콤보</li></ul>
+        <a class="btn ar" href="#apply-online">BMX 프리스타일 온라인 코칭 신청하기</a></div>
+    </div>
+    <div id="on-race" class="pane tall" hidden>
+      <div class="pp"><img src="coach-racing-air-815.webp" alt="BMX 레이싱 대회에서 점프하는 이지호 헤드 코치" loading="lazy"></div>
+      <div class="tx"><h2 class="h2">기본기부터 기록을 줄이는 <span class="nb">노하우까지</span></h2>
+        <ul class="skills"><li>펌핑 · 평지 기본기</li><li>점프 · 메뉴얼</li><li>게이트</li><li>대회 분석과 보완점 찾기</li></ul>
+        <a class="btn ar" href="#apply-online">BMX 레이싱 온라인 코칭 신청하기</a></div>
+    </div>
+  </div></section>
+
+  <section class="sec alt"><div class="in">
+    <div class="hd"><h2 class="h2">신청부터 피드백까지 4단계</h2></div>
+    <ol class="steps">
+      <li><i>01</i><b>신청</b><span><span class="pc">신청서를 쓰면 헤드 코치가 연락해 결제를 안내합니다</span><span class="mo">신청서를 쓰면 헤드 코치가 연락합니다</span></span></li>
+      <li><i>02</i><b>영상 전송</b><span><span class="pc">연습 영상을 카카오톡이나 문자로 보냅니다</span><span class="mo">카카오톡이나 문자로 보냅니다</span></span></li>
+      <li><i>03</i><b>당일 피드백</b><span><span class="pc">가장 먼저 고칠 점, 맞춤 연습 방법, 다음 연습 방향을 받습니다</span><span class="mo">고칠 점과 연습 방법을 받습니다</span></span></li>
+      <li><i>04</i><b>연습 후 다시 전송</b><span><span class="pc">고친 뒤 다시 찍어 변화를 확인합니다</span><span class="mo">다시 찍어 변화를 확인합니다</span></span></li>
+    </ol>
+  </div></section>
+
+  <section class="sec"><div class="in">
+    <div class="hd"><span class="sale">비시즌 특가</span><h2 class="h2">필요한 만큼만 고릅니다</h2></div>
+    <ul class="prices">
+      <li class="first"><div><b>첫 영상 무료 피드백</b><span>영상 1건 · 처음 1회, 1인 1회</span></div><p class="pr"><b>무료</b></p><a class="pick" data-ev="online-price" href="#apply-online" data-p="첫 무료" aria-label="첫 영상 무료 피드백 신청">신청 →</a></li>
+      <li><b>1개월 매일 코칭</b><span>매일 1건</span><p class="pr"><b>{{온라인_1개월}}</b><small>원</small></p><em class="per">&nbsp;</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="1개월" aria-label="1개월 매일 코칭 신청">신청 →</a></li>
+      <li><b>5건 묶음</b><span>기술 하나를 끝까지 봅니다</span><p class="pr"><b>{{온라인_5건}}</b><small>원</small></p><em class="per">건당 {{온라인_5건_건당}}원</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="5건" aria-label="5건 묶음 신청">신청 →</a></li>
+      <li><b>3건 묶음</b><span>교정 → 재촬영 → 재확인</span><p class="pr"><b>{{온라인_3건}}</b><small>원</small></p><em class="per">건당 {{온라인_3건_건당}}원</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="3건" aria-label="3건 묶음 신청">신청 →</a></li>
+      <li><b>1건 피드백</b><span>영상 1건 정밀 피드백</span><p class="pr"><b>{{온라인_1건}}</b><small>원</small></p><em class="per">&nbsp;</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="1건" aria-label="1건 피드백 신청">신청 →</a></li>
+    </ul>
+  </div></section>
+
+  <section class="band"><div class="in">
+    <h2 class="h2">수원·안산·서울에서는<br>직접 만나서 배웁니다</h2>
+    <p>엘리트반과 루펠 원에는 온라인 피드백이 횟수 제한 없이 들어 있습니다.</p>
+    <a class="btn lt ar" href="#offline">정규 강습 보기</a>
+  </div></section>
+</main>
+
