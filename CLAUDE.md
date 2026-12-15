@@ -5,7 +5,8 @@
 
 ## 구조
 - 홈페이지 원본: `src/part1.html`(CSS) · `src/part2.html`(위 메뉴·사이드 메뉴·대문·정규 강습) · `src/part3.html`(온라인 코칭·신청 2개·바닥글·스크립트)
-- `bash build.sh` → 맨 위 `index.html` 생성. **index.html 을 직접 고치지 않는다.**
+- 가격·수업 시간·최소 인원은 `src/data.txt`(이름=값) 한 곳에만 있다. 본문에는 `{{이름}}`으로 쓴다. **part 파일에 가격 숫자를 직접 적지 않는다.** 새 값이 필요하면 data.txt 에 이름을 추가한다.
+- `bash build.sh` → src 를 합치고 data.txt 값을 채워 맨 위 `index.html` 생성. data.txt 에 없는 이름이 남으면 멈춘다. **index.html 을 직접 고치지 않는다.**
 - 화면은 주소 끝 #으로 바뀐다: #home, #offline, #online, #apply-offline, #apply-online. #why, #coach, #amb 는 대문 안의 자리.
 - 영상 분석(베타): `video/` 가 원본이다(index.html, app.js, style.css). 브라우저 안에서만 분석하고 영상을 어디에도 보내지 않는다.
 

@@ -11,7 +11,8 @@
 | `src/part1.html` | 홈페이지 디자인(CSS) | 고침 |
 | `src/part2.html` | 위 메뉴·사이드 메뉴·대문·정규 강습 | 고침 |
 | `src/part3.html` | 온라인 코칭·신청 화면·바닥글·스크립트 | 고침 |
-| `build.sh` | src 세 파일을 합쳐 `index.html`을 만듦 | |
+| `src/data.txt` | **가격·수업 시간·최소 인원**. 여기 한 곳만 고치면 카드·버튼·신청서가 같이 바뀜 | 헤드 코치 확인 후 고침 |
+| `build.sh` | src 세 파일을 합치고 data.txt 값을 채워 `index.html`을 만듦 | |
 | `index.html` | 합쳐진 결과(실제로 보이는 홈페이지) | **직접 고치지 않음** (build.sh가 덮어씀) |
 | `*.jpg`, `*.webp`, `logo.png` | 홈페이지 사진·로고 | 실제 루펠 사진만 |
 | `video/index.html`, `app.js`, `style.css` | 영상 분석(루펠 비디오 시스템) 화면·코드·디자인 | 고침 |
@@ -21,7 +22,7 @@
 
 1. 시작 전에 최신본 받기: `git pull`
 2. `src/` 또는 `video/`를 고칩니다.
-3. 홈페이지를 고쳤으면 `bash build.sh`
+3. 홈페이지를 고쳤으면 `bash build.sh` (가격은 `src/part*.html`에 직접 적지 않고 `src/data.txt`에서 고칩니다. 본문에는 `{{정규_입문_가격}}`처럼 이름으로 들어 있습니다)
 4. 브라우저로 확인합니다. PC와 폰 폭(390, 360) 둘 다 봅니다.
 5. `git add -A && git commit -m "무엇을 바꿨는지" && git push`
 6. 1~5분 뒤 실제 주소에서 PC·폰 화면을 다시 봅니다.
