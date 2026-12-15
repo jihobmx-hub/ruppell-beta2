@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<!-- 이 화면이 통신할 수 있는 곳을 정해 둔다(connect-src). 자기 사이트(모델), jsDelivr(라이브러리), 구글 저장소(사람 찾기 모델)에서 "받기"만 한다.
+     MediaPipe 라이브러리가 구글(odml.pa.googleapis.com)로 사용 기록을 보내는 것을 여기서 막는다(2026-12-15 확인: 버전·성능 숫자 90바이트. 영상·좌표는 없었다).
+     모델을 다른 저장소(R2 등)로 옮기면 app.js 의 MODEL_BASE 와 함께 여기에도 그 주소를 넣는다. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com blob: data:">
 <meta name="theme-color" content="#000000">
 <title>RUPPELL VIDEO SYSTEM (시험판)</title>
 <link rel="icon" href="logo.png">
@@ -32,7 +36,8 @@
     <span class="priv">영상은 이 기기 안에서만 처리되고 어디에도 올라가지 않습니다.</span>
   </div>
   <input type="file" id="file" accept="video/*,image/*" hidden>
-  <div id="msg">분석 도구를 불러오는 중입니다.</div>
+  <div id="msg"></div>
+  <div id="mact" hidden><button id="mstop" class="alt" type="button">받기 멈춤</button><button id="mretry" class="alt" type="button" hidden>다시 시도</button></div>
   <div id="stage">
     <div class="grid">
       <section class="view">
@@ -66,6 +71,7 @@
           <label class="tg"><input type="checkbox" id="tBody" checked><span class="sw" style="--c:var(--sky)"></span><span class="nm">몸 뼈대<small>어깨, 팔, 몸통, 다리의 관절 위치</small></span></label>
           <label class="tg"><input type="checkbox" id="tGaze" checked><span class="sw" style="--c:var(--go)"></span><span class="nm">시선(머리 방향)<small>머리가 향한 방향</small></span></label>
           <label class="tg"><input type="checkbox" id="tSmooth" checked><span class="sw" style="--c:var(--blue)"></span><span class="nm">매끄러운 재생<small>장면 사이를 이어 느린 재생을 부드럽게</small></span></label>
+          <label class="gp">분석 모델<select id="mdl"><option value="auto" selected>자동</option><option value="m">빠른 모델 (55MB)</option><option value="l">정밀 모델 (113MB)</option></select></label>
         </div>
         <div class="card fixc">
           <span class="lb">GHOST</span>
@@ -82,6 +88,8 @@
           <h2>고스트 영상 저장</h2>
           <p id="saveT">지금 보이는 선과 고스트를 그린 영상을 mp4 파일로 만듭니다. 정한 구간만 저장합니다.</p>
           <label class="gp">저장할 속도<select id="saveSp"><option value="0.5" selected>0.5배</option><option value="0.25">0.25배</option><option value="1">원래 속도</option></select></label>
+          <label class="gp">화질<select id="saveQ"><option value="normal">일반 화질 (빠르고 가벼움)</option><option value="high" selected>고화질</option><option value="max">최고 화질 (원본 크기)</option></select></label>
+          <p id="saveI" class="savei"></p>
           <button id="saveGo" class="main" type="button">영상 저장</button>
         </div>
         <p class="note">몸이 뚜렷하게 보이지 않는 장면에서는 선을 그리지 않습니다. 시선은 눈동자가 아니라 머리가 향한 방향입니다.</p>

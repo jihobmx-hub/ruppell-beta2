@@ -1,0 +1,83 @@
+// 영상 시험 도우미: 시험 영상 만들기 · 앱으로 저장하기 · 저장 결과 검사하기. (tests/tools/lab.html 과 짝)
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const BASE = process.env.RUPPELL_BASE_URL || 'http://127.0.0.1:8795/';
+export const APP = process.env.RUPPELL_APP_PATH || 'video/';   // 수정 전 코드를 따로 떠 놓고 잴 때 바꾼다
+
+async function lab(page){
+  if (!page.url().includes('/tests/tools/lab.html')) await page.goto(BASE + 'tests/tools/lab.html');
+  await page.waitForFunction(() => window.__labReady === true);
+}
+// 넣은 영상(base)으로 시험 영상을 만든다. o: { w, h, fps, dur, rot, vfr }
+export async function makeVideo(page, base, outPath, o){
+  await lab(page);
+  await page.locator('#a').setInputFiles(base);
+  const [dl, res] = await Promise.all([
+    page.waitForEvent('download', { timeout: 10 * 60_000 }),
+    page.evaluate(opts => window.makeVideo(opts), { ...o, name: path.basename(outPath) }),
+  ]);
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  await dl.saveAs(outPath);
+  return res;
+}
+export async function inspect(page, file, o = {}){
+  await lab(page);
+  await page.locator('#a').setInputFiles(file);
+  return page.evaluate(opts => window.inspect(opts), o);
+}
+export async function compare(page, saved, source, codes){
+  await lab(page);
+  await page.locator('#a').setInputFiles(saved);
+  await page.locator('#b').setInputFiles(source);
+  return page.evaluate(c => window.compare(c), codes);
+}
+// 장면 목록을 요약한다: 빠진 번호, 겹친 번호, 섞인 장면, 시간 간격
+export function summarize(r){
+  const f = r.frames, codes = f.map(x => x.blend ? -1 : x.code), gaps = [];   // 섞인 장면은 번호를 믿을 수 없어 뺀다
+  for (let i = 1; i < f.length; i++) gaps.push(+(f[i].t - f[i - 1].t).toFixed(5));
+  let repeats = 0, skips = 0, back = 0;
+  for (let i = 1; i < codes.length; i++){
+    if (codes[i] < 0 || codes[i - 1] < 0) continue;
+    const d = codes[i] - codes[i - 1];
+    if (d === 0) repeats++; else if (d > 1) skips += d - 1; else if (d < 0) back++;
+  }
+  const uniq = new Set(codes.filter(c => c >= 0)).size, sorted = [...gaps].sort((a, b) => a - b);
+  return {
+    width: r.info.width, height: r.info.height, codec: r.info.codecString, fps: r.info.fps, avgFps: r.info.avgFps,
+    seconds: +r.info.duration.toFixed(3), frames: f.length, uniqueFrames: uniq, bitrateMbps: +(r.info.bitrate / 1e6).toFixed(2), sizeMB: +(r.info.bytes / 1048576).toFixed(2),
+    blended: f.filter(x => x.blend).length, unreadable: f.filter(x => x.code < 0 && !x.blend).length, repeated: repeats, skipped: skips, backwards: back,
+    nearDuplicates: f.filter(x => x.diff !== null && x.diff < 0.15).length,
+    gapMin: sorted[0] ?? null, gapMedian: sorted[Math.floor(sorted.length / 2)] ?? null, gapMax: sorted[sorted.length - 1] ?? null,
+    firstCode: codes.find(c => c >= 0) ?? null, lastCode: [...codes].reverse().find(c => c >= 0) ?? null, audioTracks: r.info.audioTracks,
+  };
+}
+// 앱(video/)에 영상을 넣고 분석이 끝날 때까지 기다린다
+export async function openInApp(page, file, query = ''){
+  await page.goto(BASE + APP + query);
+  await page.locator('#file').setInputFiles(file);
+  await page.locator('#trim').waitFor({ state: 'visible', timeout: 10 * 60_000 });
+  const t0 = Date.now();
+  await page.locator('#go').click();
+  await page.locator('#saveC').waitFor({ state: 'visible', timeout: 30 * 60_000 });
+  return { analyzeSec: +((Date.now() - t0) / 1000).toFixed(1) };
+}
+export async function setOverlays(page, on){
+  for (const id of ['tBody', 'tGaze', 'tGhost']) await page.locator('#' + id).evaluate((el, want) => { if (el.checked !== want) el.click(); }, on);
+}
+// 저장 단추를 눌러 mp4 를 받는다. o: { speed: '0.5'|'0.25'|'1', quality: 'normal'|'high'|'max' }
+export async function saveFromApp(page, outPath, o = {}){
+  await page.locator('#saveSp').selectOption(o.speed || '0.5');
+  if (o.quality && await page.locator('#saveQ').count()) await page.locator('#saveQ').selectOption(o.quality);
+  await page.evaluate(() => { window.__saved = null; window.__serr = null; });
+  const t0 = Date.now();
+  const dlp = page.waitForEvent('download', { timeout: 30 * 60_000 });
+  await page.locator('#saveGo').click();
+  const fail = page.waitForFunction(() => window.__serr, null, { timeout: 30 * 60_000 }).then(() => 'fail').catch(() => 'none');
+  const who = await Promise.race([dlp.then(() => 'ok'), fail]);
+  if (who !== 'ok'){ dlp.catch(() => {}); return { error: await page.evaluate(() => String(window.__serr).slice(0, 300)), text: await page.locator('#saveT').textContent() }; }
+  const dl = await dlp;
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  await dl.saveAs(outPath);
+  return { saveSec: +((Date.now() - t0) / 1000).toFixed(1), name: dl.suggestedFilename(), saved: await page.evaluate(() => window.__saved), text: await page.locator('#saveT').textContent() };
+}

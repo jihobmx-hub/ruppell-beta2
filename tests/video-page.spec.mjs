@@ -1,5 +1,6 @@
-// 영상 분석 화면이 뜨는지만 보는 빠른 검사(영상 파일 없이). 실제 분석은 video-full.spec.mjs.
+// 영상 분석 화면이 뜨는지만 보는 빠른 검사(영상 파일 없이). 분석 도구 받기는 video-engine.spec.mjs, 실제 분석·저장은 video-full / video-quality.
 import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
 import { noSideScroll } from './helpers.mjs';
 
 test('영상 분석 화면이 뜨고, 홈으로 가는 길이 있다', async ({ page }) => {
@@ -15,6 +16,17 @@ test('영상 분석 화면이 뜨고, 홈으로 가는 길이 있다', async ({ 
   expect(errors).toEqual([]);
 });
 
+test('화면을 열기만 해서는 분석 도구와 모델을 받지 않고, 얼마나 받는지 먼저 알린다', async ({ page }) => {
+  const heavy = [];
+  page.on('request', r => { if (/cdn\.jsdelivr\.net|storage\.googleapis\.com|\/models\//.test(r.url())) heavy.push(r.url()); });
+  await page.goto('./video/');
+  await page.waitForTimeout(3000);
+  expect(heavy, '영상을 고르기 전에 받으면 안 됨').toEqual([]);
+  await expect(page.locator('#msg')).toContainText(/약 \d+MB/);
+  await expect(page.locator('#mact')).toBeHidden();
+  expect(await page.evaluate(() => window.__engine)).toBe('idle');
+});
+
 test('영상 분석 화면은 영상이나 분석 결과를 밖으로 보내지 않는다(받기만 한다)', async ({ page }) => {
   const notGet = [];
   page.on('request', r => { if (r.method() !== 'GET') notGet.push(r.method() + ' ' + r.url()); });
@@ -23,11 +35,44 @@ test('영상 분석 화면은 영상이나 분석 결과를 밖으로 보내지 
   expect(notGet).toEqual([]);
 });
 
-test('바깥에서 받는 라이브러리는 버전이 고정되어 있다', async ({ page }) => {
-  const urls = [];
-  page.on('request', r => { if (/cdn\.jsdelivr\.net/.test(r.url())) urls.push(r.url()); });
-  await page.goto('./video/');
-  await page.waitForTimeout(3000);
+test('바깥에서 받는 라이브러리는 버전이 고정되어 있다', async () => {
+  const src = fs.readFileSync('video/app.js', 'utf8') + fs.readFileSync('video/index.html', 'utf8');
+  const urls = src.match(/https:\/\/cdn\.jsdelivr\.net\/npm\/[^'"\s)]+/g) || [];
   expect(urls.length).toBeGreaterThan(0);
-  for (const u of urls) expect(u, '버전 없는 주소: ' + u).not.toMatch(/@latest/);
+  for (const u of urls){
+    expect(u, '버전 없는 주소: ' + u).not.toMatch(/@latest/);
+    expect(u, '버전 없는 주소: ' + u).toMatch(/\/npm\/(@[\w-]+\/)?[\w.-]+@\d+\.\d+\.\d+/);
+  }
+});
+
+test('주소에 ?src= 를 붙여도 바깥 영상을 불러오지 않는다', async ({ page }) => {
+  const out = [];
+  page.on('request', r => { if (new URL(r.url()).hostname === 'example.com') out.push(r.url()); });   // 화면 주소의 ? 뒤 글자가 아니라, 실제로 그 서버에 가는 요청만 센다
+  await page.goto('./video/?src=https://example.com/x.mp4');
+  await page.waitForTimeout(1500);
+  expect(out).toEqual([]);
+  expect(await page.locator('#vid').getAttribute('src')).toBeNull();
+});
+
+test('영상·사진이 아닌 파일을 넣으면 안내하고, 분석 도구를 받지 않는다', async ({ page }) => {
+  await page.goto('./video/');
+  await page.locator('#file').setInputFiles({ name: 'memo.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+  await expect(page.locator('#msg')).toContainText('영상이나 사진 파일만');
+  expect(await page.evaluate(() => window.__engine)).toBe('idle');
+});
+
+test('통신할 수 있는 곳을 정해 두었다: 구글로 가는 사용 기록(odml)은 막힌다', async ({ page }) => {
+  await page.goto('./video/');
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
+  expect(csp).toContain("connect-src 'self'");
+  expect(csp).not.toMatch(/odml|\*/);       // odml 이나 "아무 데나(*)"를 허용하지 않는다
+  // 실제로 막히는지: 허용한 곳은 되고, 사용 기록 서버로는 요청이 나가지 않는다
+  const sent = []; page.on('request', r => { if (/odml\.pa\.googleapis\.com/.test(r.url())) sent.push(r.url()); });
+  const r = await page.evaluate(async () => {
+    const tryPost = () => fetch('https://odml.pa.googleapis.com/v1/log', { method: 'POST', body: 'x' }).then(() => 'sent', () => 'blocked');
+    return { log: await tryPost(), own: await fetch('style.css').then(x => x.ok, () => false) };
+  });
+  expect(r.log).toBe('blocked');
+  expect(r.own).toBe(true);
+  expect(sent).toEqual([]);
 });

@@ -128,3 +128,13 @@ label.tg input:focus-visible+.sw{outline:3px solid var(--sky);outline-offset:2px
   header .ht .lb{display:none}
   header img{height:18px}
 }
+/* 저장 예상(원본 → 저장 크기·fps·용량) */
+.savei{font-size:12px;line-height:1.55;color:var(--muted);margin:0 0 10px}
+.savei:empty{display:none}
+/* 저장하는 동안에는 선·고스트·구간을 바꾸지 못하게 한다(저장 취소 단추만 눌린다) */
+body.saving #wrap,body.saving #ctl,body.saving .side .card:not(.savec),body.saving #retrim,body.saving #other{pointer-events:none;opacity:.55}
+/* 분석 도구 받기: 멈춤 · 다시 시도 */
+#mact{display:flex;gap:8px;max-width:340px;margin:10px auto 0}
+#mact[hidden],#mact button[hidden]{display:none}
+/* 표시 항목 칸 안의 고르기 줄(분석 모델) */
+.card>.gp{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0 0;margin-top:10px;font-size:13px;color:var(--muted);background:linear-gradient(var(--line),var(--line)) top/100% 2px no-repeat}
