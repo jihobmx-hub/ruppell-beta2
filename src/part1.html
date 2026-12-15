@@ -23,7 +23,7 @@ img{display:block}
 .in{max-width:1200px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .pc{display:none}
 .nb{white-space:nowrap}
-:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+:focus-visible{outline:2px solid var(--ice);outline-offset:2px}
 
 /* 글자 */
 .d{font-size:clamp(30px,9.4vw,36px);font-weight:900;line-height:1.08;letter-spacing:-.02em}
@@ -38,7 +38,7 @@ img{display:block}
 .btn:hover{background:var(--blue-hi)}
 .btn.ar::after{content:"→"}
 .btn.lt{background:var(--ice);color:var(--ink)}
-.btn.lt:hover{background:var(--sky)}
+.btn.lt:hover{background:#fff}
 .btn.full{display:flex;width:100%}
 
 /* 위 메뉴 */
@@ -62,7 +62,7 @@ img{display:block}
 .side nav{display:flex;flex-direction:column}
 .side nav a{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:54px;font-size:17px;font-weight:700;color:var(--white);background:linear-gradient(var(--line),var(--line)) top/100% 2px no-repeat}
 .side nav a:hover{color:var(--acc)}
-.side nav em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--ink);background:var(--sky);padding:3px 8px}
+.side nav em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--ink);background:var(--ice);padding:3px 8px}
 .side .sa{display:grid;gap:4px;margin-top:auto;padding-top:24px}
 .side .sa .btn.dk{background:var(--panel)}
 .side .sa .btn.dk:hover{background:var(--line-2)}
@@ -147,10 +147,10 @@ img{display:block}
 .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;margin-top:12px}
 .tabs button,.tabs label{height:56px;border:0;border-radius:0;background:var(--panel);color:var(--ice);font:700 15px/1.25 var(--f);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0 6px;text-align:center}
 .tabs button small{display:none;font-size:12px;font-weight:500;color:var(--muted)}
-.tabs button[aria-selected="true"],.tabs label:has(input:checked){background:var(--sky);color:var(--ink)}
+.tabs button[aria-selected="true"],.tabs label:has(input:checked){background:var(--ice);color:var(--ink)}
 .tabs button[aria-selected="true"] small{color:#1c2a4a}
 .tabs input{position:absolute;opacity:0;pointer-events:none}
-.tabs label:has(input:focus-visible){outline:2px solid var(--sky);outline-offset:2px}
+.tabs label:has(input:focus-visible){outline:2px solid var(--ice);outline-offset:2px}
 
 /* 가격 사다리 */
 .ladder{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-top:16px}
@@ -186,7 +186,7 @@ img{display:block}
 .c .top{display:flex;align-items:center;gap:10px}
 .lv{display:flex;gap:3px}
 .lv i{width:10px;height:10px;background:var(--line-2)}
-.lv i.on{background:var(--sky)}
+.lv i.on{background:var(--ice)}
 .c .en{color:var(--acc);font-size:11px;font-weight:700;letter-spacing:.2em}
 .c .one{color:var(--ice);font-weight:500}
 .pr{display:flex;align-items:baseline;gap:6px;line-height:1}
@@ -271,7 +271,7 @@ form.ap{display:flex;flex-direction:column;gap:20px;max-width:640px}
 .fl small{color:var(--muted);font-weight:500;margin-left:4px}
 input[type=text],input[type=tel],select,textarea{width:100%;height:52px;border:0;border-radius:0;background:var(--card);color:var(--white);font:400 16px/1.4 var(--f);padding:0 14px}
 textarea{height:112px;padding:14px;resize:vertical}
-input:focus,select:focus,textarea:focus{outline:2px solid var(--sky);outline-offset:0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ice);outline-offset:0}
 input::placeholder,textarea::placeholder{color:#5d6f93}
 select:disabled{color:var(--muted)}
 fieldset{border:0;margin:0;padding:0;min-width:0}
@@ -281,7 +281,7 @@ fieldset .tabs{margin-top:0}
 .pk label{position:relative;background:var(--card);padding:16px 14px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:background .15s}
 .pk label:hover{background:var(--panel)}
 .pk label:has(input:checked){background:var(--blue)}
-.pk label:has(input:focus-visible){outline:2px solid var(--sky);outline-offset:2px}
+.pk label:has(input:focus-visible){outline:2px solid var(--ice);outline-offset:2px}
 .pk input{position:absolute;opacity:0;pointer-events:none}
 .pk b{font-size:15px}
 .pk i{font-style:normal;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
@@ -413,5 +413,5 @@ fieldset .tabs{margin-top:0}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn,.door,.ladder button{transition:none}}
 .c .one{text-wrap:balance}@media(min-width:901px){.cls .c .one{min-height:56px}}
 @media(min-width:901px){#off-sec{padding-top:20px!important}}@media(min-width:1200px){.intro{max-width:none}.intro p{max-width:44em}}
-.sale{align-self:flex-start;background:var(--sky);color:#000;font-size:13px;font-weight:700;padding:4px 10px;letter-spacing:.02em}.prices li.first{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 20px}.prices li.first>div{flex:1 1 240px;display:flex;flex-direction:column;gap:4px}.prices li.first>div>b{font-size:18px;color:var(--acc)}.prices li.first>div>span{color:var(--muted);font-size:14px;font-weight:500}.prices li.first .pr,.prices li.first a{margin-top:0}.pk label b small{font-size:12px;font-weight:500;color:var(--muted);margin-left:6px}
+.sale{align-self:flex-start;background:var(--ice);color:#000;font-size:13px;font-weight:700;padding:4px 10px;letter-spacing:.02em}.prices li.first{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 20px}.prices li.first>div{flex:1 1 240px;display:flex;flex-direction:column;gap:4px}.prices li.first>div>b{font-size:18px;color:var(--acc)}.prices li.first>div>span{color:var(--muted);font-size:14px;font-weight:500}.prices li.first .pr,.prices li.first a{margin-top:0}.pk label b small{font-size:12px;font-weight:500;color:var(--muted);margin-left:6px}
 </style>
