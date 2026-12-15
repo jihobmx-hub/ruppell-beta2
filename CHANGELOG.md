@@ -4,7 +4,7 @@
 
 ## 2026-12-15 영상 저장 화질, 분석 도구 받기, 멈춤·오류 처리 (video/)
 
-브랜치 `refactor/structure` 에만 있다(사이트에는 아직 반영 안 함). 되돌리는 법: 고치기 전 상태는 태그 `checkpoint-2026-12-15-before-video-work`.
+2026-12-15 에 베타 사이트(main)에 올렸다. 헤드 코치가 폰에서 확인하기 위해서다. **아이폰·안드로이드 실제 기기 확인은 아직이다**(점검표: `TESTING.md`). 되돌리는 법: 이 묶음을 올린 커밋들을 `git revert` 한다. 고치기 전 상태는 태그 `checkpoint-2026-12-15-before-video-work`, 구조 정리 전은 `backup-2026-12-15-before-refactor`.
 
 **저장 영상 화질** (`video/app.js` 의 저장 부분을 새로 씀, 계산은 `video/save-plan.js`)
 - 원인으로 확인된 것(코드와 측정):
