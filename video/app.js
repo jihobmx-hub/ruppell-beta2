@@ -23,6 +23,9 @@ let last = null; // 마지막 분석 결과 (표시 켜고 끄기 때 다시 분
 // 뼈대 모델 파일(55MB)을 받는다. 한 번 받으면 브라우저에 보관해 다음부터는 다시 받지 않고, 받다가 끊기면 몇 번 다시 시도한다.
 // 이 노트북의 백신은 처음 보는 큰 파일의 전송을 끝에서 20초쯤 붙잡다가 끊는다(몇 번 뒤에는 통과). 그래서 여러 번 다시 시도한다.
 // (작은 조각으로 나눠 받는 방법은 조각마다 다시 붙잡혀 더 느렸다. 2026-12-08 확인)
+// 모델 파일이 있는 곳. 이 app.js 파일 옆의 models/ 폴더를 가리킨다(화면 주소가 아니라 이 파일 기준이라, 다른 화면에 넣어도 그대로 동작한다).
+// 모델을 다른 저장소(예: Cloudflare R2)로 옮기면 이 한 줄만 그 주소로 바꾼다. 끝에 / 를 붙인다.
+const MODEL_BASE = new URL('models/', import.meta.url).href;
 async function getModel(url, tries, nostore){
   let store = null;
   try{ store = await caches.open('ruppell-models-1'); const hit = await store.match(url); if(hit) return await hit.arrayBuffer(); }catch(e){}
@@ -67,8 +70,8 @@ async function init(){
     let big = window.__modelBuf ? !!qs.get('big') : qs.get('model') === 'l' || (qs.get('model') !== 'm' && !PHONE);
     if(window.__modelBuf){ await open(window.__modelBuf); }
     else{
-      if(big){ try{ msg('분석 도구를 불러오는 중입니다. 처음 한 번은 시간이 걸립니다.'); await open(await getParts('models/rtmpose-l-384.onnx', 2, 8)); }catch(e){ console.warn('큰 모델을 불러오지 못해 작은 모델을 씁니다', e); big = false; } }
-      if(!big) await open(await getModel('models/rtmpose-m-halpe26.onnx'));
+      if(big){ try{ msg('분석 도구를 불러오는 중입니다. 처음 한 번은 시간이 걸립니다.'); await open(await getParts(MODEL_BASE + 'rtmpose-l-384.onnx', 2, 8)); }catch(e){ console.warn('큰 모델을 불러오지 못해 작은 모델을 씁니다', e); big = false; } }
+      if(!big) await open(await getModel(MODEL_BASE + 'rtmpose-m-halpe26.onnx'));
     }
     if(big) setPoseSize(288, 384);
     window.__model = big ? 'l-384' : 'm-256';
