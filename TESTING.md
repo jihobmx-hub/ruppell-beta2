@@ -5,7 +5,7 @@
 ## 돌리는 법
 ```
 npm install        # 처음 한 번
-npm test           # 빠른 검사(약 2분, 단위 10개 + 화면 56개). 올리기 전에 항상
+npm test           # 빠른 검사(약 2분, 단위 16개 + 화면 70개). 올리기 전에 항상
 npm run test:unit  # 저장 계획 계산만(1초)
 ```
 - 설치된 Edge 브라우저를 쓴다(따로 브라우저를 내려받지 않는다).
@@ -16,7 +16,7 @@ npm run test:unit  # 저장 계획 계산만(1초)
 
 실제 영상으로 하는 긴 검사(영상 분석·저장을 고쳤을 때):
 ```
-$env:RUPPELL_TEST_VIDEO='C:\경로\영상.mp4'; npm run test:video               # 분석 → 저장, 저장 화질(13개, 약 8분)
+$env:RUPPELL_TEST_VIDEO='C:\경로\영상.mp4'; npm run test:video               # 분석 → 저장, 저장 화질(15개, 약 10분)
 $env:RUPPELL_TEST_MODEL='m'; npm run test:video                              # 빠른 모델(폰용)로
 ```
 - 창이 뜨는 브라우저로 돈다(WebGPU 사용).
