@@ -208,3 +208,32 @@ test('현재 인원: 시트가 이상한 값을 줘도 화면에 그대로 넣�
   await expect(page.locator('[data-now="beginner"]')).toHaveText(/^\d+명$/);
   await expect(page.locator('[data-now="beginner"] img')).toHaveCount(0);
 });
+
+// ---- 2026-12-15 교차 검토: 레이싱 반의 현재 인원이 시트와 이어져 있지 않던 문제 ----
+test('현재 인원: 레이싱 반도 시트 값을 따른다(프리스타일 숫자와 섞이지 않는다)', async ({ page }) => {
+  await page.unroute(COUNTS_URL);
+  await mockCounts(page, { beginner: 2, intermediate: 1, elite: 3, racing_beginner: 4, racing_intermediate: 5, racing_elite: 6, balance13: 0, balance47: 0 });
+  await page.goto('./#offline');
+  await expect(page.locator('#off-free [data-now="beginner"]')).toHaveText('2명');
+  await page.locator('#tabs-off button[data-tab="off-race"]').click();
+  const race = page.locator('#off-race .now');
+  await expect(race).toHaveCount(3);
+  await expect(race.nth(0)).toHaveText('4명');
+  await expect(race.nth(1)).toHaveText('5명');
+  await expect(race.nth(2)).toHaveText('6명');
+});
+test('현재 인원: 시트에 레이싱 값이 없으면 프리스타일 숫자를 가져다 쓰지 않는다', async ({ page }) => {
+  await page.unroute(COUNTS_URL);
+  await mockCounts(page, { beginner: 7, intermediate: 8, elite: 9 });
+  await page.goto('./#offline');
+  await expect(page.locator('#off-free [data-now="beginner"]')).toHaveText('7명');
+  await page.locator('#tabs-off button[data-tab="off-race"]').click();
+  for (const t of await page.locator('#off-race .now').allTextContents()) expect(['7명', '8명', '9명']).not.toContain(t);
+});
+test('현재 인원: 음수·소수·너무 큰 값은 화면에 넣지 않는다', async ({ page }) => {
+  await page.unroute(COUNTS_URL);
+  await mockCounts(page, { beginner: -1, intermediate: 2.5, elite: 1e9 });
+  await page.goto('./#offline');
+  await page.waitForTimeout(400);
+  for (const k of ['beginner', 'intermediate', 'elite']) await expect(page.locator('#off-free [data-now="' + k + '"]')).toHaveText(/^\d{1,2}명$/);
+});

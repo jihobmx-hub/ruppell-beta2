@@ -131,3 +131,35 @@ test('저장을 취소할 수 있고, 취소한 뒤 다시 저장된다. 표시�
   await lab.bringToFront(); const s = summarize(await inspect(lab, f));
   expect(s.blended + s.skipped + s.backwards).toBe(0);
 });
+
+// ---- 2026-12-15 교차 검토 ----
+test('파일로 묶는 중에 [저장 취소]를 누르면 파일을 내려받지 않는다', async ({ page, context }) => {
+  const lab = await context.newPage(), src = await source(lab, 'p1080-30');
+  await page.bringToFront(); await openInApp(page, src, '');
+  await page.evaluate(() => {
+    window.__dl = 0; const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function(){ if (this.download) window.__dl++; return click.call(this); };
+    const el = document.getElementById('saveT');   // "파일로 묶는 중" 글이 뜨는 바로 그때 취소를 누른다
+    new MutationObserver(() => { if (/파일로 묶는 중/.test(el.textContent) && !window.__lateCancel){ window.__lateCancel = true; document.getElementById('saveGo').click(); } }).observe(el, { childList: true, characterData: true, subtree: true });
+  });
+  await page.locator('#saveSp').selectOption('1');
+  await page.locator('#saveGo').click();
+  await expect(page.locator('#saveGo')).toHaveText('영상 저장', { timeout: 120_000 });
+  expect(await page.evaluate(() => window.__lateCancel), '묶는 단계에서 취소를 눌렀는가').toBe(true);
+  expect(await page.evaluate(() => window.__dl), '취소했는데 내려받은 횟수').toBe(0);
+  await expect(page.locator('#saveT')).toContainText('취소했습니다');
+  expect(await page.evaluate(() => window.__serr || null)).toBeNull();
+});
+test('저장 전 안내(크기·fps)와 실제 저장 결과가 같다: 바로 풀기와 넘기기 둘 다', async ({ page, context }) => {
+  const lab = await context.newPage(), src = await source(lab, 'p1080-60');
+  for (const q of ['', '?save=seek']){
+    await page.bringToFront(); await openInApp(page, src, q);
+    await page.locator('#saveSp').selectOption('1'); await page.locator('#saveQ').selectOption('high');
+    await expect.poll(() => page.evaluate(() => window.__savePlan && window.__savePlan.fps)).toBeGreaterThan(0);
+    const shown = await page.evaluate(() => window.__savePlan), text = await page.locator('#saveI').innerText();
+    const r = await saveFromApp(page, path.join(OUT, 'p1080-60-shown' + (q ? '-seek' : '') + '.mp4'), { speed: '1', quality: 'high' });
+    expect(r.error, r.error).toBeUndefined();
+    expect([r.saved.w, r.saved.h, Math.round(r.saved.fps)], text).toEqual([shown.W, shown.H, Math.round(shown.fps)]);
+    expect(r.saved.real, '안내한 장면 수와 실제 저장한 장면 수').toBe(shown.real);
+  }
+});

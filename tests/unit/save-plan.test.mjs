@@ -85,3 +85,36 @@ test('화질 숫자(비트레이트): 클수록·빠를수록 늘고, 한도 안
   assert.ok(saveBitrate(SAVE_Q.max, 2160, 3840, 60) <= 60e6);
   assert.ok(saveBitrate(SAVE_Q.normal, 64, 64, 30) >= 1e6);
 });
+
+// ---- 2026-12-15 교차 검토에서 나온 문제 ----
+test('23.976fps 원본(영화·방송용): 장면을 두 번씩 넣지 않는다', () => {
+  const fps = 24000/1001, p = planSave({ w: 1080, h: 1920, fps, times: times(fps, 3) }, span(3), 'high', 1);
+  assert.ok(reps(p).every(r => r === 1), '반복 횟수: ' + [...new Set(reps(p))].join(','));
+  assert.equal(p.shots, p.real); assert.ok(Math.abs(p.fps - fps) < 0.01, '저장 fps ' + p.fps.toFixed(3));
+  const p2997 = planSave({ w: 1080, h: 1920, fps: 30000/1001, times: times(30000/1001, 3) }, span(3), 'high', 1);
+  assert.ok(reps(p2997).every(r => r === 1));
+  const slow = planSave({ w: 1080, h: 1920, fps, times: times(fps, 3) }, span(3), 'high', 0.5);
+  assert.ok(reps(slow).every(r => r === 2), '0.5배는 두 번씩');
+});
+test('120fps 원본인데 시각표를 못 쓰는 경우(폰의 넘기기 저장): 30fps 로 떨어지지 않고 화질 단계의 한도(60fps)로 저장한다', () => {
+  const src = { w: 2160, h: 3840, fps: 119.95, times: null };
+  for (const q of ['high', 'max']){ const p = planSave(src, span(2), q, 1); assert.ok(Math.abs(p.fps - 60) < 0.5, q + ': 저장 fps ' + p.fps.toFixed(2)); assert.ok(Math.abs(p.seconds - 2) < 0.05); }
+  assert.ok(Math.abs(planSave(src, span(2), 'normal', 1).fps - 30) < 0.5, '일반 화질은 30fps');
+  const p60 = planSave({ w: 1080, h: 1920, fps: 59.94, times: null }, span(2), 'high', 1);
+  assert.ok(Math.abs(p60.fps - 59.94) < 0.5, '60fps 원본: ' + p60.fps.toFixed(2));
+  const p24 = planSave({ w: 1080, h: 1920, fps: 23.976, times: null }, span(2), 'high', 1);
+  assert.ok(Math.abs(p24.fps - 23.976) < 0.3 && reps(p24).every(r => r === 1), '24fps 원본: ' + p24.fps.toFixed(2));
+});
+test('저장 전 안내와 실제 저장은 같은 계산을 쓴다: 시각표를 믿을 수 없는 폰 영상도 안내 = 실제', async () => {
+  const { planFor, canDirect } = await import('../../video/save-plan.js');
+  assert.equal(typeof planFor, 'function', 'planFor 가 있어야 한다'); assert.equal(typeof canDirect, 'function');
+  const info = { w: 2160, h: 3840, fps: 119.95, times: times(119.95, 2, 0.033), trust: false, canDecode: true, hdr: false, track: {} };
+  const phone = { handheld: true, roomy: false, forced: null }, pc = { handheld: false, roomy: true, forced: null };
+  assert.equal(canDirect(info, phone), false); assert.equal(canDirect({ ...info, trust: true }, pc), true);
+  const shown = planFor(info, span(2), 'max', 1, canDirect(info, phone));          // 저장 칸에 보여 주는 계획
+  const used = planFor(info, span(2), 'max', 1, false);                            // 실제 넘기기 저장이 쓰는 계획
+  assert.deepEqual([shown.W, shown.H, shown.fps, shown.real], [used.W, used.H, used.fps, used.real]);
+  assert.ok(Math.abs(shown.fps - 60) < 0.5, '안내 fps ' + shown.fps.toFixed(2));
+  const pcPlan = planFor({ ...info, trust: true }, span(2), 'max', 1, true);
+  assert.ok(Math.abs(pcPlan.fps - 60) < 0.5 && pcPlan.list.every((f, i) => i === 0 || f.t > pcPlan.list[i-1].t));
+});

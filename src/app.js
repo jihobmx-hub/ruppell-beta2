@@ -159,4 +159,4 @@
 })();
 
 /* 현재 인원: 기존 신청 시트의 확인된 인원을 불러옵니다(실패하면 적어 둔 숫자 그대로). */
-(function(){try{fetch("{{설정_현재인원_주소}}").then(function(r){return r.json()}).then(function(d){if(!d||!d.counts)return;document.querySelectorAll("[data-now]").forEach(function(e){var n=d.counts[e.getAttribute("data-now")];if(typeof n==="number")e.textContent=n+"명"})}).catch(function(){})}catch(e){}})();
+(function(){try{fetch("{{설정_현재인원_주소}}").then(function(r){return r.json()}).then(function(d){if(!d||!d.counts)return;document.querySelectorAll("[data-now]").forEach(function(e){var n=d.counts[e.getAttribute("data-now")];if(typeof n==="number"&&n>=0&&n<100&&Math.floor(n)===n)e.textContent=n+"명"})}).catch(function(){})}catch(e){}})();

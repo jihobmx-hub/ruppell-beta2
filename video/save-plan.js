@@ -20,7 +20,12 @@ export function planSave(src, span, qKey, sp){
   const W = even(sw*k), H = even(sh*k);
   // 원본 장면 목록(구간 안). 파일에서 읽지 못했으면 분석 칸(1/30초)으로 본다.
   let fr = src.times ? src.times.filter(x => x[0] + x[1]/2 >= a && x[0] + x[1]/2 < b) : null;
-  if(!fr || !fr.length){ fr = []; for(let j = 0; j < span.n; j++) fr.push([a + j*span.step, span.step]); }
+  // 시각표가 없으면 고른 간격으로 넘긴다. 간격은 원본 fps 를 따르되 화질 단계의 한도를 넘지 않는다(120fps 원본 → 60fps).
+  // 원본 fps 도 모르면 분석 칸(1/30초)으로 본다. (예전에는 항상 1/30초라서 120fps·60fps 원본이 30fps 로 저장됐다)
+  if(!fr || !fr.length){
+    const g = src.fps > 0 ? 1/Math.min(src.fps, q.fps) : span.step, m = Math.max(1, Math.floor((b - a)/g + 1e-6));
+    fr = []; for(let j = 0; j < m; j++) fr.push([a + j*g, g]);
+  }
   // 저장 영상에서의 시각과 길이. fps 한도를 넘으면 장면을 걸러 낸다(걸러 낸 만큼 앞 장면을 오래 보여 준다).
   const t0 = fr[0][0], minGap = 1/q.fps - 0.002, list = [];
   for(const [t, d] of fr){
@@ -28,9 +33,25 @@ export function planSave(src, span, qKey, sp){
     if(L && ot - L.ot < minGap){ L.od = ot + od - L.ot; continue; }
     list.push({ t, d, ot, od });
   }
-  let shots = 0; for(const f of list){ f.rep = Math.max(1, Math.ceil(f.od*SAVE_MIN_FPS - 1e-6)); shots += f.rep; }
+  // 23.976fps 는 24fps 로 친다(여유 0.05). 여유가 없으면 한 장면 길이×24 가 1.001 이 되어 모든 장면을 두 번씩 넣게 된다.
+  let shots = 0; for(const f of list){ f.rep = Math.max(1, Math.ceil(f.od*SAVE_MIN_FPS - 0.05)); shots += f.rep; }
   const seconds = list.length ? list[list.length - 1].ot + list[list.length - 1].od : 0, fps = seconds ? shots/seconds : 30;
   const srcFps = src.fps || (fr.length > 1 ? (fr.length - 1)/(fr[fr.length - 1][0] - fr[0][0]) : 30);
   const bitrate = saveBitrate(q, W, H, fps);
   return { q, qKey, sp, W, H, list, shots, seconds, fps, srcFps, bitrate, mb: bitrate*seconds/8/1048576, real: list.length, sw, sh, smaller: W < sw - 1 || list.length < fr.length };
+}
+
+// 원본 장면을 차례대로 바로 풀어 쓰는 방식을 쓸 수 있는 기기·영상인가. (실제 그림이 화면과 같은지는 저장할 때 한 번 더 확인하고, 그 결과를 info.directBad 에 적어 둔다)
+//   env: { handheld: 손가락 화면인가, roomy: 메모리가 8GB 이상인가, forced: 시험용 'seek' | 'direct' | null }
+export function canDirect(info, env){
+  if(!(info && info.track && info.canDecode && !info.hdr && info.times)) return false;
+  if(env.forced === 'seek') return false;
+  if(env.forced === 'direct') return true;
+  if(info.directBad) return false;
+  return !(env.handheld || (info.w*info.h > 2.6e6 && !env.roomy));
+}
+// 저장 전 안내와 실제 저장이 같이 쓰는 계산. 바로 풀기가 아니면(영상 요소로 넘기기) 시각표가 화면의 시각과 맞는다고 확인된 때만 시각표를 쓴다.
+export function planFor(info, span, qKey, sp, direct){
+  const useTimes = !!info.times && (direct || (info.trust && !info.offset));
+  return planSave(useTimes ? info : { ...info, times: null }, span, qKey, sp);
 }

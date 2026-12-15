@@ -1,5 +1,6 @@
 // RUPPELL VIDEO SYSTEM. 구조와 고칠 때 주의할 점은 저장소의 CLAUDE.md · ARCHITECTURE.md 를 먼저 읽는다.
-import { SAVE_Q, SAVE_MAX_MB, planSave, saveBitrate, even } from './save-plan.js';
+import { SAVE_Q, SAVE_MAX_MB, planFor, canDirect, saveBitrate, even } from './save-plan.js';
+import { DKEYS, angd, mixD } from './fix-math.js';
 const $ = id => document.getElementById(id);
 const video = $('vid'), pic = $('pic'), cv = $('cv');
 let ctx = cv.getContext('2d');   // 선을 그리는 곳. 고스트 영상 저장 때만 잠깐 저장용 캔버스로 바꿔 끼운다
@@ -460,7 +461,6 @@ const rmin = () => fs >= 1.9 ? 26 : fs >= 1.3 ? 32 : 40;
 let deep = false, force = false;   // deep: 미리 분석 중(시간을 더 써서 꼼꼼히). force: 멈춰 있어도 재생 중처럼 따라가기
 const SOLO = 0.6, COAST = 6, LOW = 0.38;   // LOW: 앞 장면과 모양이 이어질 때만 받아 주는 낮은 점수   // SOLO: 혼자서도 믿는 점수. COAST: 놓친 뒤에도 움직임을 이어 따라가 보는 장면 수
 const coreBox = lm => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for(const i of CORE){ const p = lm[i]; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } return { x:(x0+x1)/2, y:(y0+y1)/2, ext: Math.max(x1-x0, y1-y0) }; };
-const angd = (a, b) => { let d = (a - b) % (2*Math.PI); if(d > Math.PI) d -= 2*Math.PI; if(d < -Math.PI) d += 2*Math.PI; return d; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function search(t, playing){ window.__diag = [];
   let rots = [0, Math.PI, Math.PI/2, -Math.PI/2];
@@ -1096,7 +1096,6 @@ function shown(){
 const HEAD = [0,1,2,3,4,5,6,7,8,9,10];
 const ARM = [{ s:11, e:13, w:15, h:[17,19,21] }, { s:12, e:14, w:16, h:[18,20,22] }];
 const LEG = [{ h:23, k:25, a:27, f:[29,31] }, { h:24, k:26, a:28, f:[30,32] }];
-const DKEYS = ['px','py','sp','hd','ua0','fa0','ua1','fa1','th0','sh0','th1','sh1'];
 const HANDLES = [0,11,12,13,14,15,16,23,24,25,26,27,28];
 const RAMP = 6;                                          // 구간의 시작과 끝에서 이 장면 수만큼에 걸쳐 부드럽게 바뀐다
 const okP = p => !!p && isFinite(p.x) && isFinite(p.y);
@@ -1140,7 +1139,8 @@ function dAt(i){
     for(let q = ks.length - 1; q >= 0; q--) if(ks[q] >= i) b = ks[q];
     if(i <= ks[0]) a = b = ks[0]; else if(i >= ks[ks.length - 1]) a = b = ks[ks.length - 1];
     const t = a === b ? 0 : (i - a)/(b - a), A = g.keys[a], B = g.keys[b];
-    out = out || zeroD(); for(const k of DKEYS) out[k] += (A[k] + (B[k] - A[k])*t)*w;
+    const M = mixD(A, B, t);
+    out = out || zeroD(); for(const k of DKEYS) out[k] += M[k]*w;
   }
   return out;
 }
@@ -1386,19 +1386,34 @@ async function readSource(){
   return srcInfo = info;
 }
 // 저장하면 어떻게 나올지 미리 계산한다(크기·fps·길이·용량). 계산은 save-plan.js 에 있다.
-const savePlan = (info, qKey, sp) => planSave(info, { a: pre.a, n: pre.n, step: PSTEP }, qKey, sp);
+// 저장 전 안내(saveInfo)와 실제 저장(saveGhost)이 똑같이 이 함수들을 쓴다. 한쪽만 다르게 계산하지 않는다.
+const saveEnv = () => ({ handheld: matchMedia('(pointer:coarse)').matches, roomy: (navigator.deviceMemory || 8) >= 8, forced: new URLSearchParams(location.search).get('save') });   // forced 는 시험용: ?save=seek | ?save=direct
+const savePlan = (info, qKey, sp, direct) => planFor(info, { a: pre.a, n: pre.n, step: PSTEP }, qKey, sp, direct);
+// 이 기기의 인코더가 그 크기를 못 만들면 한 단계씩 낮춘다. 낮췄으면 note 에 안내 글이 담긴다.
+async function fitEncoder(MB, plan){
+  const can = async p => { try{ return await MB.canEncodeVideo('avc', { width: p.W, height: p.H, bitrate: p.bitrate }); }catch(e){ return false; } };
+  if(await can(plan)) return { plan, note: '' };
+  for(const long of [2560, 1920, 1280, 960, 640]){
+    if(long >= Math.max(plan.W, plan.H)) continue;
+    const k = long / Math.max(plan.sw, plan.sh), p2 = { ...plan, W: even(plan.sw*k), H: even(plan.sh*k) }; p2.bitrate = saveBitrate(plan.q, p2.W, p2.H, plan.fps);
+    if(await can(p2)) return { plan: p2, note: '이 기기는 ' + plan.W + '×' + plan.H + ' 저장을 지원하지 않아 ' + p2.W + '×' + p2.H + ' 로 ' };
+  }
+  throw new Error('noenc');
+}
 const fpsText = f => (Math.abs(f - Math.round(f)) < 0.05 ? Math.round(f) : f.toFixed(1)) + 'fps';
 async function saveInfo(){
   const el = $('saveI'); if(!el || saving || !pre || img || !hasVideo()) return;
   const P = pre, info = await readSource(); if(pre !== P || saving) return;
-  const p = savePlan(info, $('saveQ').value, parseFloat($('saveSp').value) || 0.5);
+  let p = savePlan(info, $('saveQ').value, parseFloat($('saveSp').value) || 0.5, canDirect(info, saveEnv())), encNote = '';
+  if(info.MB && 'VideoEncoder' in window){ try{ const f = await fitEncoder(info.MB, p); p = f.plan; encNote = f.note; }catch(e){} if(pre !== P || saving) return; }
   let t = '원본 ' + p.sw + '×' + p.sh + ' · ' + fpsText(p.srcFps) + ' → 저장 ' + p.W + '×' + p.H + ' · ' + fpsText(p.fps) + ' · ' + p.seconds.toFixed(1) + '초 · 약 ' + (p.mb < 10 ? p.mb.toFixed(1) : Math.round(p.mb)) + 'MB';
+  if(encNote) t += ' · ' + encNote + '저장합니다.';
   if(p.smaller) t += ' (원본보다 낮춰 저장합니다. 화질을 올리면 원본에 가깝게 저장합니다.)';
   if(Math.min(p.sw, p.sh) < 700) t += ' · 넣은 영상 자체가 작습니다. 메신저로 받은 영상은 화질이 줄어 있을 수 있으니, 촬영한 원본을 넣으면 더 선명합니다.';
   if(p.mb > SAVE_MAX_MB) t += ' · 파일이 너무 커서 저장할 수 없습니다. 구간을 줄이거나 화질을 낮춰 주세요.';
   el.textContent = t; window.__savePlan = { W: p.W, H: p.H, fps: +p.fps.toFixed(2), seconds: +p.seconds.toFixed(2), mb: +p.mb.toFixed(1), real: p.real, shots: p.shots, srcFps: +p.srcFps.toFixed(2), sw: p.sw, sh: p.sh };
 }
-let saveInfoFor = null;
+let saveInfoFor = null, saveUrl = null;
 function saveUI(){
   const c = $('saveC'); if(!c) return;
   c.hidden = !(pre && !img && hasVideo());
@@ -1461,6 +1476,8 @@ async function directOk(info, plan, v2){
 async function saveGhost(){
   if(saving || !pre || img || !hasVideo()) return;
   saving = true; saveStop = false; saveUI(); video.pause(); keepAwake(true);
+  if(saveUrl){ URL.revokeObjectURL(saveUrl); saveUrl = null; }   // 앞에 저장한 파일을 메모리에서 놓아 준다(저장을 되풀이해도 쌓이지 않게)
+  stopSmooth();                                                  // 매끄러운 재생이 들고 있던 장면(최대 24장)도 놓아 준다
   const P = pre, t0 = performance.now(), say = t => $('saveT').textContent = t;
   let out = null, v2 = null, oc = null, how = '', note = '';
   window.__saveLog = [];
@@ -1469,19 +1486,11 @@ async function saveGhost(){
     if(!('VideoEncoder' in window)) throw new Error('noenc');
     say('저장 도구를 불러오는 중입니다.');
     const MB = await loadMB(), info = await readSource(); check();
-    let plan = savePlan(info, $('saveQ').value, parseFloat($('saveSp').value) || 0.5);
+    const env = saveEnv(), qKey = $('saveQ').value, sp = parseFloat($('saveSp').value) || 0.5;
+    let direct = canDirect(info, env);
+    let plan = savePlan(info, qKey, sp, direct);
     if(plan.mb > SAVE_MAX_MB) throw new Error('파일이 너무 큽니다(약 ' + Math.round(plan.mb) + 'MB). 구간을 줄이거나 화질을 낮춰 주세요.');
-    // 이 기기의 인코더가 그 크기를 못 만들면 한 단계씩 낮춘다
-    const can = async p => { try{ return await MB.canEncodeVideo('avc', { width: p.W, height: p.H, bitrate: p.bitrate }); }catch(e){ return false; } };
-    if(!(await can(plan))){
-      let done = false;
-      for(const long of [2560, 1920, 1280, 960, 640]){
-        if(long >= Math.max(plan.W, plan.H)) continue;
-        const k = long / Math.max(plan.sw, plan.sh), p2 = { ...plan, W: even(plan.sw*k), H: even(plan.sh*k) }; p2.bitrate = saveBitrate(plan.q, p2.W, p2.H, plan.fps);
-        if(await can(p2)){ note = ' 이 기기는 ' + plan.W + '×' + plan.H + ' 저장을 지원하지 않아 ' + p2.W + '×' + p2.H + ' 로 저장했습니다.'; plan = p2; done = true; break; }
-      }
-      if(!done) throw new Error('noenc');
-    }
+    { const f = await fitEncoder(MB, plan); plan = f.plan; if(f.note) note = ' ' + f.note + '저장했습니다.'; }
     const W = plan.W, H = plan.H, s = W / acv.width;
     oc = document.createElement('canvas'); oc.width = W; oc.height = H;
     const octx = oc.getContext('2d');
@@ -1490,21 +1499,20 @@ async function saveGhost(){
     const src = new MB.CanvasSource(oc, { codec: 'avc', bitrate: plan.bitrate, keyFrameInterval: 1 });
     out.addVideoTrack(src);
     await out.start();
-    const forced = new URLSearchParams(location.search).get('save');   // 시험용: ?save=seek 이면 예전 방식만, ?save=direct 이면 확인 없이 바로 풀기
-    // 바로 풀기는 빠르지만 메모리를 더 쓴다(2026-12-15 이 PC 에서 잰 값: 4K 원본에서 저장 중 +1.2GB, 넘기기는 +0.8GB).
-    // 그래서 폰·태블릿(손가락 화면)과, 메모리가 8GB 가 안 되는 PC 의 큰 원본(FHD 초과)은 넘기기로 저장한다. 결과 영상은 두 방식이 같다.
-    // 실제 폰에서 바로 풀기를 시험해 보고 괜찮으면 아래 조건을 푼다(시험할 때는 주소에 ?save=direct).
-    const handheld = matchMedia('(pointer:coarse)').matches, bigSrc = plan.sw*plan.sh > 2.6e6, roomy = (navigator.deviceMemory || 8) >= 8;
-    let direct = !!(info.track && info.canDecode && !info.hdr && info.times && forced !== 'seek');
-    if(direct && forced !== 'direct' && (handheld || (bigSrc && !roomy))){ direct = false; how = handheld ? '폰·태블릿' : '메모리가 작은 기기의 큰 원본'; }
-    if(direct && forced !== 'direct'){
-      try{ v2 = await openV2(); const bad = await directOk(info, plan, v2); if(bad){ direct = false; how = bad; } }catch(e){ direct = false; how = String(e && e.message || e); }
+    // 바로 풀기는 빠르지만 메모리를 더 쓴다(2026-12-15 이 PC 에서 잰 값: 4K 원본에서 저장 중 +1.5GB 안팎, 넘기기는 +0.8GB).
+    // 그래서 폰·태블릿(손가락 화면)과, 메모리가 8GB 가 안 되는 PC 의 큰 원본(FHD 초과)은 넘기기로 저장한다(canDirect). 결과 영상은 두 방식이 같다.
+    if(!direct) how = env.forced === 'seek' ? '시험용 넘기기' : info.directBad ? info.directBad : env.handheld ? '폰·태블릿' : (info.w*info.h > 2.6e6 && !env.roomy) ? '메모리가 작은 기기의 큰 원본' : '바로 풀 수 없는 영상';
+    if(direct && env.forced !== 'direct'){
+      let bad = '';
+      try{ v2 = await openV2(); bad = await directOk(info, plan, v2); }catch(e){ bad = String(e && e.message || e); }
       v2 = null;                                          // directOk 가 닫았다. 넘기기로 가게 되면 아래에서 새로 연다
-    }
-    // 바로 풀기를 못 쓰는데 원본 시각표가 화면의 시각과 맞는지도 확인되지 않으면, 시각표 대신 분석 칸(1/30초)으로 넘긴다(예전 방식 그대로)
-    if(!direct && info.times && (!info.trust || /어긋남/.test(how))){
-      const p3 = savePlan({ ...info, times: null }, plan.qKey, plan.sp);
-      plan = { ...p3, W, H, bitrate: saveBitrate(p3.q, W, H, p3.fps) }; how += ' · 시각표 안 씀';
+      if(bad){
+        // 확인 결과를 영상 정보에 적어 둔다 → 다음부터는 저장 전 안내도 넘기기 기준으로 계산한다(안내와 실제가 어긋나지 않게)
+        direct = false; how = bad; info.directBad = bad; if(/어긋남/.test(bad)) info.offset = true;
+        const p3 = savePlan(info, qKey, sp, false);
+        if(p3.real !== plan.real || Math.abs(p3.fps - plan.fps) > 0.01) note += ' 이 영상은 장면 시각을 그대로 쓸 수 없어 ' + fpsText(p3.fps) + ' 로 저장했습니다.';
+        plan = { ...p3, W, H, bitrate: saveBitrate(p3.q, W, H, p3.fps) };
+      }
     }
     const L = plan.list;
     check();
@@ -1543,10 +1551,13 @@ async function saveGhost(){
     }
     say('파일로 묶는 중입니다.');
     await out.finalize();
+    check();                                              // 묶는 동안 [저장 취소]를 눌렀으면 내려받지 않는다
     const blob = new Blob([out.target.buffer], { type: 'video/mp4' });
+    out = null;                                           // 묶은 파일은 blob 하나만 들고 있게 한다
     const url = URL.createObjectURL(blob), el = document.createElement('a'), d = new Date(), p2 = x => String(x).padStart(2, '0');
     el.href = url; el.download = 'ruppell-ghost-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '.mp4';
-    document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(url), 120000);
+    document.body.appendChild(el); el.click(); el.remove();
+    saveUrl = url; setTimeout(() => { if(saveUrl === url){ URL.revokeObjectURL(url); saveUrl = null; } }, 120000);   // 내려받기가 끝날 시간을 준 뒤 놓아 준다. 그 전에 다시 저장하면 그때 놓는다
     window.__saved = { bytes: blob.size, frames: shot, real: k, w: W, h: H, sp: plan.sp, q: plan.qKey, fps: +plan.fps.toFixed(2), bitrate: plan.bitrate, direct, how, sec: +((performance.now() - t0)/1000).toFixed(1), name: el.download };
     say('저장했습니다. ' + W + '×' + H + ' · ' + fpsText(plan.fps) + ' · ' + plan.seconds.toFixed(1) + '초 · ' + (blob.size/1048576).toFixed(1) + 'MB.' + note + ' 내려받은 파일을 확인해 주세요.');
   }catch(e){
