@@ -131,6 +131,8 @@ label.tg input:focus-visible+.sw{outline:3px solid var(--sky);outline-offset:2px
 /* 저장 예상(원본 → 저장 크기·fps·용량) */
 .savei{font-size:12px;line-height:1.55;color:var(--muted);margin:0 0 10px}
 .savei:empty{display:none}
+.diagb{display:block;width:100%;background:none;border:0;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;padding:12px 0 0;cursor:pointer;text-align:center}
+.diagt{width:100%;margin-top:8px;font-size:11px;line-height:1.5;color:var(--muted);background:transparent;border:0;resize:none}
 /* 저장하는 동안에는 선·고스트·구간을 바꾸지 못하게 한다(저장 취소 단추만 눌린다) */
 body.saving #wrap,body.saving #ctl,body.saving .side .card:not(.savec),body.saving #retrim,body.saving #other{pointer-events:none;opacity:.55}
 /* 분석 도구 받기: 멈춤 · 다시 시도 */

@@ -1,5 +1,5 @@
 // RUPPELL VIDEO SYSTEM. 구조와 고칠 때 주의할 점은 저장소의 CLAUDE.md · ARCHITECTURE.md 를 먼저 읽는다.
-import { SAVE_Q, SAVE_MAX_MB, planFor, canDirect, saveBitrate, even } from './save-plan.js';
+import { SAVE_Q, SAVE_MAX_MB, settle } from './save-plan.js';
 import { DKEYS, angd, mixD } from './fix-math.js';
 const $ = id => document.getElementById(id);
 const video = $('vid'), pic = $('pic'), cv = $('cv');
@@ -1198,6 +1198,7 @@ function fixUI(){
 // 되돌리기(Ctrl+Z): 관절을 한 번 끌 때마다(누르고 떼기까지가 한 단계), "여기까지 고치기", "고친 것 지우기"를 누르기 직전의 상태를 쌓아 두고 하나씩 꺼낸다.
 function pushUndo(){ undoS.push(JSON.stringify(fix.ranges)); if(undoS.length > UNDO_MAX) undoS.shift(); }
 function undoFix(){
+  if(saving) return false;                                 // 저장하는 중에는 되돌리지 않는다(파일 중간부터 고스트가 달라지지 않게)
   if(!undoS.length || drag) return false;
   fix = { ranges: JSON.parse(undoS.pop()) }; fixUI();
   if(video.paused){ zoomIdx = -2; render(); }
@@ -1371,7 +1372,8 @@ async function readSource(){
         ts.sort((x, y) => x[0] - y[0]);
         for(let i = 0; i < ts.length - 1; i++) ts[i][1] = ts[i+1][0] - ts[i][0];   // 장면 길이는 다음 장면까지의 간격으로 본다
         info.times = ts.filter(x => x[1] > 0.0005);
-        info.trust = !!ts.length && Math.abs(ts[0][0]) < 0.002;   // 첫 장면이 0초가 아니면 화면(영상 요소)의 시각과 어긋나 있을 수 있다
+        info.first = ts.length ? ts[0][0] : null;
+        info.trust = !!ts.length && Math.abs(ts[0][0]) < 0.002;   // 첫 장면이 0초가 아니면 화면(영상 요소)의 시각과 어긋나 있을 수 있다 → 아래에서 실제로 재 본다(calibrate)
         const m = await track.computeFrameRateMetrics();
         info.fps = m.bestGuessFrameRate || null;
         info.hdr = await track.hasHighDynamicRange();
@@ -1380,38 +1382,36 @@ async function readSource(){
         info.track = track;
       }
     }catch(e){ info.why = String(e && e.message || e); console.warn('원본 정보를 읽지 못했습니다(예전 방식으로 저장합니다).', e); }
+    if(info.times && info.times.length > 4 && !info.trust && file === curFile) info.offsetSec = await calibrate(info);
   }
   if(file !== curFile) return info;
-  window.__srcInfo = { w: info.w, h: info.h, fps: info.fps, frames: info.times ? info.times.length : null, hdr: info.hdr, canDecode: info.canDecode, why: info.why };
+  window.__srcInfo = { w: info.w, h: info.h, fps: info.fps, frames: info.times ? info.times.length : null, first: info.first ?? null, trust: info.trust, offsetSec: info.offsetSec ?? null, hdr: info.hdr, canDecode: info.canDecode, why: info.why };
   return srcInfo = info;
 }
 // 저장하면 어떻게 나올지 미리 계산한다(크기·fps·길이·용량). 계산은 save-plan.js 에 있다.
-// 저장 전 안내(saveInfo)와 실제 저장(saveGhost)이 똑같이 이 함수들을 쓴다. 한쪽만 다르게 계산하지 않는다.
+// 저장 전 안내(saveInfo)와 실제 저장(saveGhost)이 똑같이 settle() 을 쓴다. 한쪽만 다르게 계산하지 않는다.
 const saveEnv = () => ({ handheld: matchMedia('(pointer:coarse)').matches, roomy: (navigator.deviceMemory || 8) >= 8, forced: new URLSearchParams(location.search).get('save') });   // forced 는 시험용: ?save=seek | ?save=direct
-const savePlan = (info, qKey, sp, direct) => planFor(info, { a: pre.a, n: pre.n, step: PSTEP }, qKey, sp, direct);
-// 이 기기의 인코더가 그 크기를 못 만들면 한 단계씩 낮춘다. 낮췄으면 note 에 안내 글이 담긴다.
-async function fitEncoder(MB, plan){
-  const can = async p => { try{ return await MB.canEncodeVideo('avc', { width: p.W, height: p.H, bitrate: p.bitrate }); }catch(e){ return false; } };
-  if(await can(plan)) return { plan, note: '' };
-  for(const long of [2560, 1920, 1280, 960, 640]){
-    if(long >= Math.max(plan.W, plan.H)) continue;
-    const k = long / Math.max(plan.sw, plan.sh), p2 = { ...plan, W: even(plan.sw*k), H: even(plan.sh*k) }; p2.bitrate = saveBitrate(plan.q, p2.W, p2.H, plan.fps);
-    if(await can(p2)) return { plan: p2, note: '이 기기는 ' + plan.W + '×' + plan.H + ' 저장을 지원하지 않아 ' + p2.W + '×' + p2.H + ' 로 ' };
-  }
-  throw new Error('noenc');
-}
+const saveSpan = () => ({ a: pre.a, n: pre.n, step: PSTEP });
+// 시험용 ?save=grid : 시각표를 못 쓰는 기기처럼(고른 간격으로 넘기기) 저장해 본다
+const srcFor = (info, env) => env.forced === 'grid' ? { ...info, trust: false, offsetSec: null, offset: true } : info;
+const canEnc = MB => async p => { try{ return await MB.canEncodeVideo('avc', { width: p.W, height: p.H, bitrate: p.bitrate }); }catch(e){ return false; } };
+const fitText = (fit, tail) => fit ? '이 기기는 ' + fit.from.join('×') + ' 저장을 지원하지 않아 ' + fit.to.join('×') + ' 로 ' + tail : '';
 const fpsText = f => (Math.abs(f - Math.round(f)) < 0.05 ? Math.round(f) : f.toFixed(1)) + 'fps';
 async function saveInfo(){
   const el = $('saveI'); if(!el || saving || !pre || img || !hasVideo()) return;
   const P = pre, info = await readSource(); if(pre !== P || saving) return;
-  let p = savePlan(info, $('saveQ').value, parseFloat($('saveSp').value) || 0.5, canDirect(info, saveEnv())), encNote = '';
-  if(info.MB && 'VideoEncoder' in window){ try{ const f = await fitEncoder(info.MB, p); p = f.plan; encNote = f.note; }catch(e){} if(pre !== P || saving) return; }
+  const qKey = $('saveQ').value, sp = parseFloat($('saveSp').value) || 0.5, env = saveEnv();
+  let S;
+  try{ S = await settle(srcFor(info, env), saveSpan(), qKey, sp, env, info.MB && 'VideoEncoder' in window ? { can: canEnc(info.MB) } : {}); }
+  catch(e){ S = await settle(srcFor(info, env), saveSpan(), qKey, sp, env); }      // 인코더를 못 쓰는 기기: 크기를 낮추지 않은 계획만 보여 준다(저장을 누르면 안내가 나온다)
+  if(pre !== P || saving) return;
+  const p = S.plan;
   let t = '원본 ' + p.sw + '×' + p.sh + ' · ' + fpsText(p.srcFps) + ' → 저장 ' + p.W + '×' + p.H + ' · ' + fpsText(p.fps) + ' · ' + p.seconds.toFixed(1) + '초 · 약 ' + (p.mb < 10 ? p.mb.toFixed(1) : Math.round(p.mb)) + 'MB';
-  if(encNote) t += ' · ' + encNote + '저장합니다.';
+  if(S.fit) t += ' · ' + fitText(S.fit, '저장합니다.');
   if(p.smaller) t += ' (원본보다 낮춰 저장합니다. 화질을 올리면 원본에 가깝게 저장합니다.)';
   if(Math.min(p.sw, p.sh) < 700) t += ' · 넣은 영상 자체가 작습니다. 메신저로 받은 영상은 화질이 줄어 있을 수 있으니, 촬영한 원본을 넣으면 더 선명합니다.';
-  if(p.mb > SAVE_MAX_MB) t += ' · 파일이 너무 커서 저장할 수 없습니다. 구간을 줄이거나 화질을 낮춰 주세요.';
-  el.textContent = t; window.__savePlan = { W: p.W, H: p.H, fps: +p.fps.toFixed(2), seconds: +p.seconds.toFixed(2), mb: +p.mb.toFixed(1), real: p.real, shots: p.shots, srcFps: +p.srcFps.toFixed(2), sw: p.sw, sh: p.sh };
+  if(S.tooBig) t += ' · 파일이 너무 커서 저장할 수 없습니다. 구간을 줄이거나 화질을 낮춰 주세요.';
+  el.textContent = t; window.__savePlan = { W: p.W, H: p.H, fps: +p.fps.toFixed(2), seconds: +p.seconds.toFixed(2), mb: +p.mb.toFixed(1), real: p.real, shots: p.shots, srcFps: +p.srcFps.toFixed(2), sw: p.sw, sh: p.sh, bitrate: p.bitrate, direct: S.direct, why: S.why, grid: p.grid, sp, q: qKey };
 }
 let saveInfoFor = null, saveUrl = null;
 function saveUI(){
@@ -1423,14 +1423,46 @@ function saveUI(){
   if(c.hidden){ saveInfoFor = null; return; }
   const key = pre; if(saveInfoFor !== key){ saveInfoFor = key; saveInfo().catch(e => console.warn(e)); }
 }
-// 장면을 넘기고, 새 장면이 실제로 올라올 때까지 기다린다. 넘기기가 끝났다는 신호(seeked)만 믿으면 앞 장면이 그대로 찍히는 일이 있다.
-// 넘기기 전에 미리 '새 장면 알림'을 걸어 두고, 알림이 없는 브라우저나 같은 장면이면 잠깐(길어야 0.12초)만 기다린다.
-const seekShown = async (v, t) => {
-  let shown = false, cb = null; const pf = new Promise(res => { cb = res; });
-  if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(() => { shown = true; cb(); });
+// 저장용 영상 요소에 올라오는 장면의 시각(mediaTime)을 계속 적어 둔다. 요소를 닫으면(__off) 뒤늦게 오는 알림은 버린다.
+function watchFrames(v){
+  if(!v.requestVideoFrameCallback) return;
+  v.__mt = null; v.__n = 0;
+  const f = (now, m) => { if(v.__off) return; v.__mt = m.mediaTime; v.__n++; if(v.__wake){ const w = v.__wake; v.__wake = null; w(); } v.requestVideoFrameCallback(f); };
+  v.requestVideoFrameCallback(f);
+}
+const closeV = v => { if(!v) return; v.__off = true; if(v.__wake){ v.__wake(); v.__wake = null; } v.removeAttribute('src'); v.load(); };
+// 장면을 넘기고, 원하는 장면이 실제로 올라올 때까지 기다린다. 넘기기가 끝났다는 신호(seeked)만 믿으면 앞 장면이 그대로 찍히는 일이 있다.
+//   ok(mt): 올라온 장면의 시각이 원하는 장면이 맞는가. 주면 맞는 장면이 올라올 때까지(길어야 0.4초) 기다리고, 맞았는지를 돌려준다.
+//   안 주면 새 장면 알림을 길어야 0.12초 기다린다(같은 장면이면 알림이 오지 않는다). 알림 기능이 없는 브라우저는 0.03초만 쉰다.
+// 돌려주는 값: { mt: 올라온 장면의 시각(모르면 null), ok: 맞았는가(확인할 수 없으면 null) }
+const seekShown = async (v, t, ok) => {
+  if(v.__n === undefined){ await waitSeek(v, t); await sleep(30); return { mt: null, ok: null }; }
+  const n0 = v.__n;
   await waitSeek(v, t);
-  if(!shown) await Promise.race([pf, sleep(v.requestVideoFrameCallback ? 120 : 30)]);
+  const good = () => v.__mt !== null && ok(v.__mt), end = performance.now() + (ok ? 400 : 120);
+  while(!v.__off && !(ok ? good() : v.__n > n0)){
+    const left = end - performance.now(); if(left <= 0) break;
+    await Promise.race([new Promise(r => { v.__wake = r; }), sleep(left)]);
+  }
+  v.__wake = null;
+  return { mt: v.__mt, ok: ok ? good() : null };
 };
+// 화면(영상 요소)의 시각과 파일 시각표의 차이를 실제로 잰다: 맨 앞 장면이 화면에서 몇 초로 나오는지 보고, 두 군데를 더 넘겨 맞는지 확인한다.
+// 잴 수 없거나(알림 기능이 없는 브라우저) 맞지 않으면 null → 시각표를 쓰지 않고 고른 간격으로 넘긴다.
+async function calibrate(info){
+  if(!HAS_VFC) return null;
+  const T = info.times; let v = null;
+  try{
+    v = await openV2();
+    const r0 = await seekShown(v, 0, () => true); if(r0.mt === null) return null;
+    const off = r0.mt - T[0][0]; if(Math.abs(off) > 1) return null;
+    for(const at of [0.35, 0.7]){
+      const x = T[Math.floor((T.length - 1)*at)], r = await seekShown(v, x[0] + off + x[1]/2, mt => Math.abs(mt - off - x[0]) < 0.0006);
+      if(!r.ok) return null;
+    }
+    return off;
+  }catch(e){ return null; }finally{ closeV(v); }
+}
 const lumaOf = (cx, w, h) => { const d = cx.getImageData(0, 0, w, h).data, o = new Float32Array(w*h); for(let i = 0; i < o.length; i++) o[i] = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2]; return o; };
 const lumaDiff = (x, y) => { let s = 0; for(let i = 0; i < x.length; i++) s += Math.abs(x[i] - y[i]); return s/x.length; };
 // 영상 요소를 저장용으로 하나 더 연다(화면의 영상은 건드리지 않는다). 20초 안에 안 열리면 그만둔다.
@@ -1439,6 +1471,7 @@ async function openV2(){
   await new Promise((res, rej) => {
     const to = setTimeout(() => rej(new Error('영상을 다시 여는 데 너무 오래 걸립니다. 새로 고침한 뒤 다시 해 주세요.')), 20000);
     v2.onloadeddata = () => { clearTimeout(to); res(); }; v2.onerror = () => { clearTimeout(to); rej(new Error('영상을 다시 열지 못했습니다.')); };
+    watchFrames(v2);
     v2.src = video.currentSrc || video.src; v2.load();
   });
   return v2;
@@ -1446,15 +1479,15 @@ async function openV2(){
 // 바로 풀기가 화면과 같은 그림·같은 시각을 주는지 세 군데에서 확인한다. 색·방향이 다르거나 한 장면씩 밀려 있으면 예전 방식으로 저장한다.
 // 먼저 화면(영상 요소) 쪽 그림 세 장을 작게 떠 두고 영상 요소를 닫은 뒤, 디코더 하나로 앞에서부터 한 번만 훑으며 견준다(4K 에서 메모리와 시간을 아낀다).
 async function directOk(info, plan, v2){
-  const MB = info.MB, L = plan.list, S = 48, T = Math.round(48*plan.H/plan.W);
+  const MB = info.MB, L = plan.list, S = 48, T = Math.round(48*plan.H/plan.W), off = typeof info.offsetSec === 'number' ? info.offsetSec : 0;   // off: 화면 시각 - 파일 시각(재서 알아낸 값)
   const c = document.createElement('canvas'); c.width = S; c.height = T; const cx = c.getContext('2d', { willReadFrequently: true });
   const spots = [];
   for(const at of [0.25, 0.5, 0.75]){
     const m = Math.floor((L.length - 1)*at); if(m < 1 || m > L.length - 2 || spots.some(x => x.m >= m - 2)) continue;
-    await seekShown(v2, L[m].t + L[m].d/2);
+    await seekShown(v2, L[m].t + off + L[m].d/2);
     cx.drawImage(v2, 0, 0, S, T); spots.push({ m, ref: lumaOf(cx, S, T), dif: [] });
   }
-  v2.removeAttribute('src'); v2.load();                 // 화면 쪽 디코더를 먼저 놓아 준다
+  closeV(v2);                                           // 화면 쪽 디코더를 먼저 놓아 준다
   if(!spots.length) return '';
   const want = spots.flatMap(x => [x.m - 1, x.m, x.m + 1]); let n = 0;
   for await (const s of new MB.VideoSampleSink(info.track).samplesAtTimestamps(want.map(j => L[j].t + L[j].d/2))){
@@ -1479,7 +1512,7 @@ async function saveGhost(){
   if(saveUrl){ URL.revokeObjectURL(saveUrl); saveUrl = null; }   // 앞에 저장한 파일을 메모리에서 놓아 준다(저장을 되풀이해도 쌓이지 않게)
   stopSmooth();                                                  // 매끄러운 재생이 들고 있던 장면(최대 24장)도 놓아 준다
   const P = pre, t0 = performance.now(), say = t => $('saveT').textContent = t;
-  let out = null, v2 = null, oc = null, how = '', note = '';
+  let out = null, v2 = null, oc = null, note = '';
   window.__saveLog = [];
   const check = () => { if(saveStop) throw new Error('stop'); if(pre !== P) throw new Error('저장하는 중에 영상이나 분석이 바뀌었습니다. 다시 해 주세요.'); };
   try{
@@ -1487,79 +1520,90 @@ async function saveGhost(){
     say('저장 도구를 불러오는 중입니다.');
     const MB = await loadMB(), info = await readSource(); check();
     const env = saveEnv(), qKey = $('saveQ').value, sp = parseFloat($('saveSp').value) || 0.5;
-    let direct = canDirect(info, env);
-    let plan = savePlan(info, qKey, sp, direct);
-    if(plan.mb > SAVE_MAX_MB) throw new Error('파일이 너무 큽니다(약 ' + Math.round(plan.mb) + 'MB). 구간을 줄이거나 화질을 낮춰 주세요.');
-    { const f = await fitEncoder(MB, plan); plan = f.plan; if(f.note) note = ' ' + f.note + '저장했습니다.'; }
-    const W = plan.W, H = plan.H, s = W / acv.width;
-    oc = document.createElement('canvas'); oc.width = W; oc.height = H;
-    const octx = oc.getContext('2d');
-    octx.imageSmoothingQuality = 'high';
-    out = new MB.Output({ format: new MB.Mp4OutputFormat(), target: new MB.BufferTarget() });
-    const src = new MB.CanvasSource(oc, { codec: 'avc', bitrate: plan.bitrate, keyFrameInterval: 1 });
-    out.addVideoTrack(src);
-    await out.start();
-    // 바로 풀기는 빠르지만 메모리를 더 쓴다(2026-12-15 이 PC 에서 잰 값: 4K 원본에서 저장 중 +1.5GB 안팎, 넘기기는 +0.8GB).
-    // 그래서 폰·태블릿(손가락 화면)과, 메모리가 8GB 가 안 되는 PC 의 큰 원본(FHD 초과)은 넘기기로 저장한다(canDirect). 결과 영상은 두 방식이 같다.
-    if(!direct) how = env.forced === 'seek' ? '시험용 넘기기' : info.directBad ? info.directBad : env.handheld ? '폰·태블릿' : (info.w*info.h > 2.6e6 && !env.roomy) ? '메모리가 작은 기기의 큰 원본' : '바로 풀 수 없는 영상';
-    if(direct && env.forced !== 'direct'){
-      let bad = '';
-      try{ v2 = await openV2(); bad = await directOk(info, plan, v2); }catch(e){ bad = String(e && e.message || e); }
-      v2 = null;                                          // directOk 가 닫았다. 넘기기로 가게 되면 아래에서 새로 연다
-      if(bad){
-        // 확인 결과를 영상 정보에 적어 둔다 → 다음부터는 저장 전 안내도 넘기기 기준으로 계산한다(안내와 실제가 어긋나지 않게)
-        direct = false; how = bad; info.directBad = bad; if(/어긋남/.test(bad)) info.offset = true;
-        const p3 = savePlan(info, qKey, sp, false);
-        if(p3.real !== plan.real || Math.abs(p3.fps - plan.fps) > 0.01) note += ' 이 영상은 장면 시각을 그대로 쓸 수 없어 ' + fpsText(p3.fps) + ' 로 저장했습니다.';
-        plan = { ...p3, W, H, bitrate: saveBitrate(p3.q, W, H, p3.fps) };
-      }
-    }
-    const L = plan.list;
-    check();
-    let k = 0, shot = 0;
-    const put = async f => {   // 저장용 캔버스에 원본 장면이 그려진 상태에서: 선·고스트를 저장 크기로 새로 그리고 파일에 넣는다
-      const te = f.t + f.d/2, keep = ctx; ctx = octx;
-      try{ ctx.setTransform(s,0,0,s,0,0); drawOverlay(acv.width, preAt(te)); drawGhost(te, false); }finally{ ctx = keep; }
-      for(let r = 0; r < f.rep; r++){ await src.add(f.ot + r*f.od/f.rep, f.od/f.rep); shot++; }
-      if(window.__saveLog.length < 5000) window.__saveLog.push([+f.t.toFixed(4), +f.ot.toFixed(4), f.rep]);
-      if(++k % 5 === 0) say('영상을 만드는 중입니다. ' + Math.round(k/L.length*100) + '% · 끝날 때까지 이 창을 닫지 마세요.');
-    };
-    if(direct){
-      // ① 바로 풀기: 원본 장면을 차례대로 풀어서 쓴다. 한 번에 한 장면만 들고 있다.
-      let i = 0;
-      for await (const smp of new MB.VideoSampleSink(info.track).samples(L[0].t, L[L.length - 1].t + L[L.length - 1].d)){
-        try{
+    const checkDirect = async plan => { let v = null; try{ v = await openV2(); return await directOk(info, plan, v); }catch(e){ return String(e && e.message || e); }finally{ closeV(v); } };
+    let done = null;
+    for(let attempt = 0; !done; attempt++){
+      // ① 경로·장면 목록·크기·비트레이트·예상 용량을 먼저 확정한다. 인코더는 그 뒤에, 확정된 값으로만 만든다.
+      const S = await settle(srcFor(info, env), saveSpan(), qKey, sp, env, { can: canEnc(MB), checkDirect }); check();
+      const plan = S.plan, direct = S.direct, L = plan.list, W = plan.W, H = plan.H, s = W / acv.width;
+      if(S.tooBig) throw new Error('파일이 너무 큽니다(약 ' + Math.round(plan.mb) + 'MB). 구간을 줄이거나 화질을 낮춰 주세요.');
+      if(S.fit) note = ' ' + fitText(S.fit, '저장했습니다.');
+      if(S.changed) note += ' 이 영상은 장면 시각을 그대로 쓸 수 없어 ' + fpsText(plan.fps) + ' 로 저장했습니다.';
+      oc = document.createElement('canvas'); oc.width = W; oc.height = H;
+      const octx = oc.getContext('2d');
+      octx.imageSmoothingQuality = 'high';
+      out = new MB.Output({ format: new MB.Mp4OutputFormat(), target: new MB.BufferTarget() });
+      const src = new MB.CanvasSource(oc, { codec: 'avc', bitrate: plan.bitrate, keyFrameInterval: 1 });
+      out.addVideoTrack(src);
+      await out.start();
+      let k = 0, shot = 0, dups = 0, misses = 0, verify = 'none';
+      window.__saveLog = [];
+      const put = async f => {   // 저장용 캔버스에 원본 장면이 그려진 상태에서: 선·고스트를 저장 크기로 새로 그리고 파일에 넣는다
+        const te = f.t + f.d/2, keep = ctx; ctx = octx;
+        try{ ctx.setTransform(s,0,0,s,0,0); drawOverlay(acv.width, preAt(te)); drawGhost(te, false); }finally{ ctx = keep; }
+        for(let r = 0; r < f.rep; r++){ await src.add(f.ot + r*f.od/f.rep, f.od/f.rep); shot++; }
+        if(window.__saveLog.length < 5000) window.__saveLog.push([+f.t.toFixed(4), +f.ot.toFixed(4), f.rep]);
+        if(++k % 5 === 0) say('영상을 만드는 중입니다. ' + Math.round(k/L.length*100) + '% · 끝날 때까지 이 창을 닫지 마세요.');
+      };
+      if(direct){
+        // ② 바로 풀기: 원본 장면을 차례대로 풀어서 쓴다. 한 번에 한 장면만 들고 있다. 계획한 장면이 하나라도 안 나오면 실패로 본다.
+        let i = 0;
+        for await (const smp of new MB.VideoSampleSink(info.track).samples(L[0].t, L[L.length - 1].t + L[L.length - 1].d)){
+          try{
+            check();
+            while(i < L.length && L[i].t < smp.timestamp - 0.0006) i++;        // 걸러 낸 장면은 건너뛴다(계획한 장면이 안 나온 것도 여기서 지나가므로 아래에서 수를 센다)
+            if(i < L.length && Math.abs(L[i].t - smp.timestamp) <= 0.0006){
+              octx.setTransform(1,0,0,1,0,0); octx.globalAlpha = 1; smp.draw(octx, 0, 0, W, H);
+              await put(L[i]); i++;
+            }
+          }finally{ smp.close(); }
+          if(i >= L.length) break;
+        }
+        if(k !== L.length){
+          // 하나라도 빠졌으면 그 파일은 버리고, 넘기기로 처음부터 다시 만든다(다음 저장 전 안내도 넘기기 기준이 된다)
+          try{ await out.cancel(); }catch(_){} out = null; oc.width = oc.height = 0; oc = null;
+          if(attempt > 0) throw new Error('원본 장면을 다 꺼내지 못했습니다(' + k + '/' + L.length + ').');
+          info.directBad = '원본 장면을 다 꺼내지 못함(' + k + '/' + L.length + ')'; note = ''; say('다른 방식으로 다시 만드는 중입니다.');
+          continue;
+        }
+      }else{
+        // ③ 영상 요소로 한 장면씩 넘기기. 넘긴 뒤 올라온 장면의 시각(mediaTime)이 원하는 장면인지 확인한다.
+        //    시각표를 쓰는 경우: 그 장면의 가운데 시각으로 넘기고, 올라온 장면이 바로 그 장면인지 본다.
+        //    고른 간격(grid): 그 시각에 떠 있어야 할 장면인지 보고, 앞에서 넣은 장면과 같은 장면이면 다시 넣지 않는다(앞 장면이 그만큼 오래 보인다).
+        v2 = await openV2();
+        const off = plan.seekOff || 0, sd = info.fps > 0 ? 1/info.fps : 0, can = v2.__n !== undefined;
+        let lastMt = null, seen = 0, ph = null; verify = can && (!plan.grid || sd) ? 'on' : 'none';
+        for(const f of L){
           check();
-          while(i < L.length && L[i].t < smp.timestamp - 0.0006) i++;        // 걸러 낸 장면은 건너뛴다
-          if(i < L.length && Math.abs(L[i].t - smp.timestamp) <= 0.0006){
-            octx.setTransform(1,0,0,1,0,0); octx.globalAlpha = 1; smp.draw(octx, 0, 0, W, H);
-            await put(L[i]); i++;
-          }
-        }finally{ smp.close(); }
-        if(i >= L.length) break;
+          const T = f.t + off + f.d/2 + (ph || 0);
+          const ok = verify !== 'on' ? null : plan.grid ? (mt => mt <= T + 0.001 && mt > T - sd - 0.001) : (mt => Math.abs(mt - off - f.t) <= Math.max(0.0006, f.d*0.5));
+          let r = await seekShown(v2, T, ok);
+          if(ok && !r.ok){ r = await seekShown(v2, T + 0.0002, ok); if(!r.ok) misses++; }     // 한 번 더 넘겨 본다. 그래도 아니면 센다
+          if(ok && ++seen === 6 && misses >= 5){ verify = 'off'; }                            // 이 브라우저는 장면 시각을 정확히 알려 주지 않는다 → 확인 없이 계속한다(기록에 남긴다)
+          // 고른 간격: 첫 장면이 실제로 몇 초짜리 장면이었는지 보고, 그 뒤로는 장면의 가운데를 겨냥하도록 넘기는 시각을 맞춘다(경계에 걸려 같은 장면이 두 번 잡히는 일을 줄인다)
+          if(plan.grid && sd && ph === null) ph = r.mt !== null && r.ok !== false ? r.mt + sd/2 - T : 0;
+          if(plan.grid && can && r.mt !== null && r.mt === lastMt){ dups++; continue; }
+          lastMt = r.mt;
+          octx.setTransform(1,0,0,1,0,0); octx.globalAlpha = 1; octx.drawImage(v2, 0, 0, W, H);
+          await put(f);
+        }
+        closeV(v2); v2 = null;
       }
-      if(k < L.length*0.98) throw new Error('원본 장면을 다 꺼내지 못했습니다(' + k + '/' + L.length + ').');
-    }else{
-      // ② 영상 요소로 한 장면씩 넘기기: 원본 장면의 가운데 시각으로 정확히 넘긴 뒤, 새 장면이 올라온 것을 확인하고 그린다.
-      if(!v2) v2 = await openV2();
-      for(const f of L){
-        check();
-        await seekShown(v2, f.t + f.d/2);
-        octx.setTransform(1,0,0,1,0,0); octx.globalAlpha = 1; octx.drawImage(v2, 0, 0, W, H);
-        await put(f);
-      }
+      say('파일로 묶는 중입니다.');
+      await out.finalize();
+      check();                                              // 묶는 동안 [저장 취소]를 눌렀으면 내려받지 않는다
+      const blob = new Blob([out.target.buffer], { type: 'video/mp4' });
+      out = null;                                           // 묶은 파일은 blob 하나만 들고 있게 한다
+      done = { blob, plan, direct, why: S.why, k, shot, dups, misses, verify, planned: L.length };
     }
-    say('파일로 묶는 중입니다.');
-    await out.finalize();
-    check();                                              // 묶는 동안 [저장 취소]를 눌렀으면 내려받지 않는다
-    const blob = new Blob([out.target.buffer], { type: 'video/mp4' });
-    out = null;                                           // 묶은 파일은 blob 하나만 들고 있게 한다
+    const { blob, plan } = done, fps = done.shot/plan.seconds;
     const url = URL.createObjectURL(blob), el = document.createElement('a'), d = new Date(), p2 = x => String(x).padStart(2, '0');
     el.href = url; el.download = 'ruppell-ghost-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '.mp4';
     document.body.appendChild(el); el.click(); el.remove();
     saveUrl = url; setTimeout(() => { if(saveUrl === url){ URL.revokeObjectURL(url); saveUrl = null; } }, 120000);   // 내려받기가 끝날 시간을 준 뒤 놓아 준다. 그 전에 다시 저장하면 그때 놓는다
-    window.__saved = { bytes: blob.size, frames: shot, real: k, w: W, h: H, sp: plan.sp, q: plan.qKey, fps: +plan.fps.toFixed(2), bitrate: plan.bitrate, direct, how, sec: +((performance.now() - t0)/1000).toFixed(1), name: el.download };
-    say('저장했습니다. ' + W + '×' + H + ' · ' + fpsText(plan.fps) + ' · ' + plan.seconds.toFixed(1) + '초 · ' + (blob.size/1048576).toFixed(1) + 'MB.' + note + ' 내려받은 파일을 확인해 주세요.');
+    if(done.misses) note += ' 장면 ' + done.misses + '개는 원하는 장면이 올라왔는지 확인하지 못했습니다.';
+    window.__saved = { bytes: blob.size, frames: done.shot, real: done.k, planned: done.planned, dups: done.dups, misses: done.misses, verify: done.verify, grid: plan.grid, seekOff: plan.seekOff, w: plan.W, h: plan.H, sp: plan.sp, q: plan.qKey, fps: +fps.toFixed(2), seconds: +plan.seconds.toFixed(2), bitrate: plan.bitrate, mbps: +(blob.size*8/plan.seconds/1e6).toFixed(2), direct: done.direct, how: done.why, sec: +((performance.now() - t0)/1000).toFixed(1), name: el.download };
+    say('저장했습니다. ' + plan.W + '×' + plan.H + ' · ' + fpsText(fps) + ' · ' + plan.seconds.toFixed(1) + '초 · ' + (blob.size/1048576).toFixed(1) + 'MB.' + note + ' 내려받은 파일을 확인해 주세요.');
   }catch(e){
     const m = e && e.message;
     if(m !== 'stop'){ console.error(e); window.__serr = String(e && e.stack || e); }
@@ -1567,13 +1611,34 @@ async function saveGhost(){
       : m === 'noenc' ? '이 브라우저에서는 영상을 저장할 수 없습니다. 아이폰은 iOS 를 최신으로 올린 뒤, 안드로이드·PC 는 크롬에서 다시 해 주세요.'
       : m === 'nolib' ? '저장 도구를 받지 못했습니다. 인터넷 연결을 확인한 뒤 [영상 저장]을 다시 눌러 주세요.'
       : '저장하지 못했습니다. ' + String(m || e).slice(0, 100) + ' [영상 저장]을 다시 눌러 주세요.');
+    window.__saveFail = m === 'stop' ? null : String(m || e).slice(0, 200);
     try{ if(out && out.state !== 'finalized') await out.cancel(); }catch(_){}
   }finally{
-    if(v2){ v2.removeAttribute('src'); v2.load(); }
+    closeV(v2);
     if(oc){ oc.width = oc.height = 0; }                   // 저장용 캔버스의 그래픽 메모리를 바로 돌려준다(청소를 기다리지 않는다)
     out = null;
     saving = false; saveStop = false; keepAwake(false); saveUI(); saveInfo().catch(() => {});
   }
 }
+// 진단 정보: 이 기기에서 영상을 어떻게 읽었고 어떻게 저장했는지를 글로 모은다(영상·파일 이름·개인 정보는 넣지 않는다). 문제가 있을 때 복사해 보내는 용도.
+function saveDiag(){
+  const i = srcInfo, p = window.__savePlan, d = window.__saved, e = saveEnv(), L = [];
+  L.push('RUPPELL 저장 진단 ' + new Date().toISOString().slice(0, 16).replace('T', ' '));
+  L.push('브라우저: ' + navigator.userAgent);
+  L.push('기기: 손가락 화면 ' + (e.handheld ? '예' : '아니오') + ' · 메모리 ' + (navigator.deviceMemory || '모름') + 'GB · 장면 알림 ' + (HAS_VFC ? '있음' : '없음') + ' · 인코더 ' + ('VideoEncoder' in window ? '있음' : '없음'));
+  if(i) L.push('원본: ' + i.w + '×' + i.h + ' · fps ' + (i.fps ? i.fps.toFixed(3) : '모름') + ' · 장면 ' + (i.times ? i.times.length : '모름') + '개 · 첫 장면 시각 ' + (i.first != null ? i.first.toFixed(4) + '초' : '모름') + ' · 시각표 ' + (!i.times ? '없음' : i.trust ? '믿음(0초 시작)' : typeof i.offsetSec === 'number' ? '재서 맞춤(차이 ' + i.offsetSec.toFixed(4) + '초)' : '못 믿음(고른 간격으로 넘김)') + ' · HDR ' + (i.hdr ? '예' : '아니오') + ' · 바로 풀기 ' + (i.canDecode ? '가능' : '불가') + (i.directBad ? ' · 바로 풀기 확인 실패: ' + i.directBad : '') + (i.why ? ' · 읽기 오류: ' + i.why.slice(0, 80) : '') + (i.file ? ' · 파일 ' + (i.file.size/1048576).toFixed(1) + 'MB ' + (i.file.type || '') : ''));
+  else L.push('원본: 아직 읽지 않음');
+  if(pre) L.push('분석 구간: ' + pre.a.toFixed(2) + '초부터 ' + (pre.n*PSTEP).toFixed(2) + '초');
+  if(p) L.push('저장 전 안내: ' + p.sp + '배 · ' + p.q + ' · ' + p.W + '×' + p.H + ' · ' + p.fps + 'fps · ' + p.seconds + '초 · 실제 장면 ' + p.real + '장 · 약 ' + p.mb + 'MB · ' + (p.direct ? '바로 풀기' : '넘기기(' + p.why + ')') + (p.grid ? ' · 고른 간격' : ' · 시각표'));
+  if(d) L.push('마지막 저장: ' + d.sp + '배 · ' + d.q + ' · ' + d.w + '×' + d.h + ' · ' + d.fps + 'fps · ' + d.seconds + '초 · 실제 장면 ' + d.real + '/' + d.planned + '장(파일 ' + d.frames + '장) · ' + (d.bytes/1048576).toFixed(1) + 'MB · 정한 화질 ' + (d.bitrate/1e6).toFixed(2) + 'Mbps, 실제 ' + d.mbps + 'Mbps · ' + (d.direct ? '바로 풀기' : '넘기기(' + d.how + ')') + (d.grid ? ' · 고른 간격' : ' · 시각표') + ' · 장면 확인 ' + ({ on: '함', off: '이 브라우저에서 안 됨', none: '안 함' })[d.verify] + ' · 확인 못 한 장면 ' + d.misses + ' · 겹쳐서 뺀 장면 ' + d.dups + ' · 걸린 시간 ' + d.sec + '초');
+  else L.push('마지막 저장: 없음' + (window.__saveFail ? ' · 실패: ' + window.__saveFail : ''));
+  return L.join('\n');
+}
+if($('saveD')) $('saveD').onclick = async () => {
+  const t = saveDiag(), b = $('saveD'); window.__diagText = t;
+  let ok = false; try{ await navigator.clipboard.writeText(t); ok = true; }catch(e){}
+  const box = $('saveDT'); box.value = t; box.hidden = ok;          // 복사가 막힌 브라우저에서는 글 상자를 보여 준다(길게 눌러 복사)
+  b.textContent = ok ? '복사했습니다' : '아래 글을 복사해 주세요'; setTimeout(() => { b.textContent = '저장 진단 정보 복사'; }, 2500);
+};
 $('saveGo').onclick = () => { if(saving){ saveStop = true; $('saveT').textContent = '저장을 멈추는 중입니다.'; } else saveGhost(); };
 $('saveQ').onchange = $('saveSp').onchange = () => saveInfo().catch(e => console.warn(e));

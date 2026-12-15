@@ -7,7 +7,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { makeVideo, inspect, summarize, openInApp, saveFromApp, setOverlays } from './video-lab.mjs';
+import { makeVideo, inspect, summarize, compare, openInApp, saveFromApp, setOverlays } from './video-lab.mjs';
 
 const VIDEO = process.env.RUPPELL_TEST_VIDEO;
 const GEN = path.resolve('measurements/gen'), OUT = path.resolve('measurements/out-spec');
@@ -21,9 +21,11 @@ const CASES = {
   'l1080-30':  { w: 1920, h: 1080, fps: 30, dur: 3 },              // 가로 영상
   'p4k-30':    { w: 2160, h: 3840, fps: 30, dur: 3 },
 };
+// 2차 교차 검토: 120fps 원본, 첫 장면 시각이 0 이 아님(+0.005초). CASES 에 넣지 않고 아래에서 따로 검사한다.
+const SLOW = { 'p720-120-off': { w: 720, h: 1280, fps: 120, dur: 2, t0: 0.005 }, 'p720-90': { w: 720, h: 1280, fps: 90, dur: 2 } };
 async function source(page, name){
   const f = path.join(GEN, 'spec-' + name + '.mp4');
-  if (!fs.existsSync(f)) await makeVideo(page, VIDEO, f, CASES[name]);
+  if (!fs.existsSync(f)) await makeVideo(page, VIDEO, f, CASES[name] || SLOW[name]);
   return f;
 }
 // 저장본의 장면이 '원본 장면을 차례대로, 정해진 횟수만큼'인지 확인한다
@@ -162,4 +164,77 @@ test('저장 전 안내(크기·fps)와 실제 저장 결과가 같다: 바로 �
     expect([r.saved.w, r.saved.h, Math.round(r.saved.fps)], text).toEqual([shown.W, shown.H, Math.round(shown.fps)]);
     expect(r.saved.real, '안내한 장면 수와 실제 저장한 장면 수').toBe(shown.real);
   }
+});
+
+// ---- 2026-12-15 2차 교차 검토: 슬로모션 저장을 실제 MP4 로 만들어 다시 풀어서 검사한다 ----
+// 완성된 파일의 장면을 하나씩 풀어 번호 무늬를 읽는다(앱 안의 숫자끼리 견주지 않는다).
+//   step: 이웃한 저장 장면의 원본 번호 차이(1 = 원본 장면을 모두 씀, 2 = 두 장면에 하나)
+function decoded(r){
+  const f = r.frames, steps = [], gaps = [];
+  for (let i = 1; i < f.length; i++){ steps.push(f[i].code - f[i-1].code); gaps.push(f[i].t - f[i-1].t); }
+  const cnt = a => { const m = {}; for (const x of a) m[x] = (m[x] || 0) + 1; return m; };
+  return { n: f.length, steps: cnt(steps), gapMin: Math.min(...gaps), gapMax: Math.max(...gaps), bad: f.filter(x => x.code < 0 || x.blend).length, sum: summarize(r) };
+}
+for (const [mode, query] of [['바로 풀기', ''], ['넘기기(시각표를 재서 맞춤)', '?save=seek'], ['넘기기(고른 간격)', '?save=grid']]){
+  test('120fps 원본(첫 장면 +0.005초) ' + mode + ': 1배 120장·60fps, 0.5배 240장·60fps, 0.25배 240장·30fps (저장한 MP4 를 다시 풀어 확인)', async ({ page, context }) => {
+    const lab = await context.newPage(), src = await source(lab, 'p720-120-off'), S = await inspect(lab, src);
+    expect(S.info.first, '시험 영상의 첫 장면 시각').toBeGreaterThan(0.004);
+    expect(S.frames.length).toBe(240);
+    await page.bringToFront(); await openInApp(page, src, query);
+    const log = {};
+    for (const [sp, n, fps, sec, step] of [['1', 120, 60, 2, 2], ['0.5', 240, 60, 4, 1], ['0.25', 240, 30, 8, 1]]){
+      await page.bringToFront();
+      const f = path.join(OUT, 'slow-' + (query.slice(6) || 'direct') + '-x' + sp + '.mp4'), r = await saveFromApp(page, f, { speed: sp, quality: 'max' });
+      expect(r.error, r.error).toBeUndefined();
+      expect(r.saved.direct, '저장 경로').toBe(query === '');
+      if (query === '?save=grid') expect(r.saved.grid).toBe(true); else expect(r.saved.grid).toBe(false);
+      await lab.bringToFront();
+      const d = decoded(await inspect(lab, f)); log[sp] = { n: d.n, steps: d.steps, fps: d.sum.avgFps, sec: d.sum.seconds, gap: [d.gapMin, d.gapMax], mbps: d.sum.bitrateMbps, saved: r.saved };
+      // 장면 수·길이·fps
+      expect(d.bad, sp + '배: 섞였거나 읽을 수 없는 장면').toBe(0);
+      expect(Math.abs(d.n - n), sp + '배: 저장된 장면 수 ' + d.n).toBeLessThanOrEqual(2);
+      expect(Math.abs(d.sum.seconds - sec), sp + '배: 길이').toBeLessThan(0.1);
+      expect(Math.abs(d.sum.avgFps - fps), sp + '배: fps').toBeLessThan(1);
+      // 움직임의 부드러움: 같은 장면 되풀이·거꾸로·건너뜀이 없고(번호 차이가 늘 같다), 장면 사이 시간이 고르다
+      expect(Object.keys(d.steps), sp + '배: 원본 번호 차이 ' + JSON.stringify(d.steps)).toEqual([String(step)]);
+      expect(d.gapMax - d.gapMin, sp + '배: 장면 사이 시간의 들쭉날쭉').toBeLessThan(0.0015);
+      // 기록한 값 = 실제 파일
+      expect(r.saved.real).toBe(d.n); expect(r.saved.misses, '원하는 장면인지 확인 못 한 수').toBe(0);
+      expect(Math.abs(r.saved.fps - d.sum.avgFps)).toBeLessThan(1);
+      expect(d.sum.bitrateMbps, '실제 화질(Mbps)이 정한 값의 0.5~1.6배').toBeGreaterThan(r.saved.bitrate / 1e6 * 0.5);
+      expect(d.sum.bitrateMbps).toBeLessThan(r.saved.bitrate / 1e6 * 1.6);
+    }
+    // 선명도: 선·고스트를 끄고 한 번 더 저장해, 저장본과 원본의 같은 번호 장면을 견준다. psnr = 원본과 얼마나 같은가, sharp = 윤곽이 얼마나 살아 있는가(저장÷원본, 흐려지면 1 아래).
+    const tag = 'slow-' + (query.slice(6) || 'direct');
+    await page.bringToFront(); await setOverlays(page, false);
+    const fq = path.join(OUT, tag + '-plain.mp4'), rq = await saveFromApp(page, fq, { speed: '0.5', quality: 'max' });
+    expect(rq.error, rq.error).toBeUndefined();
+    const q = await compare(lab, fq, src, [20, 120, 200]);
+    log.quality = q; fs.writeFileSync(path.join(OUT, tag + '.json'), JSON.stringify(log, null, 1));
+    for (const x of q){ expect(x.psnr, '장면 ' + x.code + ' 화질(PSNR)').toBeGreaterThan(36); expect(x.sharp, '장면 ' + x.code + ' 선명도(저장÷원본)').toBeGreaterThan(0.9); }
+    expect(await page.evaluate(() => window.__serr || null)).toBeNull();
+  });
+}
+test('90fps 원본: 1배는 60fps(세 장면에 둘), 0.5배는 원본 장면을 모두 써서 45fps', async ({ page, context }) => {
+  const lab = await context.newPage(), src = await source(lab, 'p720-90');
+  await page.bringToFront(); await openInApp(page, src);
+  for (const [sp, fps, steps] of [['1', 60, ['1', '2']], ['0.5', 45, ['1']]]){
+    await page.bringToFront();
+    const f = path.join(OUT, 'p720-90-x' + sp + '.mp4'), r = await saveFromApp(page, f, { speed: sp, quality: 'high' });
+    expect(r.error, r.error).toBeUndefined();
+    await lab.bringToFront(); const d = decoded(await inspect(lab, f));
+    expect(d.bad).toBe(0); expect(Math.abs(d.sum.avgFps - fps), sp + '배 fps ' + d.sum.avgFps).toBeLessThan(1);
+    expect(Object.keys(d.steps).sort(), JSON.stringify(d.steps)).toEqual(steps);
+  }
+});
+test('진단 정보: 원본·경로·배속·저장 결과가 글로 나오고, 파일 이름은 들어가지 않는다', async ({ page, context }) => {
+  const lab = await context.newPage(), src = await source(lab, 'p720-120-off');
+  await page.bringToFront(); await openInApp(page, src, '?save=seek');
+  const r = await saveFromApp(page, path.join(OUT, 'diag.mp4'), { speed: '0.5', quality: 'high' });
+  expect(r.error, r.error).toBeUndefined();
+  await page.locator('#saveD').click();
+  const t = await page.evaluate(() => window.__diagText);
+  for (const w of ['원본: 720×1280', 'fps 120', '첫 장면 시각 0.005', '재서 맞춤', '넘기기', '0.5배', '마지막 저장', '60fps']) expect(t, t).toContain(w);
+  expect(t, t).toMatch(/실제 장면 (\d+)\/\1장/);                 // 계획한 장면을 모두 저장했다
+  expect(t).not.toContain('spec-p720'); expect(t).not.toContain('.mp4');
 });

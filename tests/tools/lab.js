@@ -67,7 +67,7 @@ window.makeVideo = async (o) => {
     }
     drawCode(dctx, W, k);
     if(coded !== disp){ cctx.setTransform(0, -1, 1, 0, 0, W); cctx.drawImage(disp, 0, 0); cctx.setTransform(1,0,0,1,0,0); }
-    await src.add(times[k], durs[k]);
+    await src.add((o.t0 || 0) + times[k], durs[k]);
     k++;
   }
   await out.finalize();
@@ -118,7 +118,9 @@ window.compare = async (codes) => {
     const x = ga.get(c), y = gb.get(c); if(!x || !y){ res.push({ code: c, psnr: null }); continue; }
     let se = 0, n = 0;
     for(let p = y0*W*4; p < x.length; p += 4){ const la = 0.299*x[p] + 0.587*x[p+1] + 0.114*x[p+2], lb = 0.299*y[p] + 0.587*y[p+1] + 0.114*y[p+2]; se += (la - lb)*(la - lb); n++; }
-    res.push({ code: c, psnr: +(10*Math.log10(255*255/Math.max(1e-9, se/n))).toFixed(2) });
+    // 선명도: 이웃한 점끼리의 밝기 차이(가로·세로)의 평균. 저장본 ÷ 원본 이 1 에 가까우면 흐려지지 않은 것이다.
+    const edge = d => { let e = 0, m = 0; for(let yy = y0; yy < H - 1; yy += 2) for(let xx = 0; xx < W - 1; xx += 2){ const q = (yy*W + xx)*4, l = 0.299*d[q] + 0.587*d[q+1] + 0.114*d[q+2], r = 0.299*d[q+4] + 0.587*d[q+5] + 0.114*d[q+6], u = 0.299*d[q+W*4] + 0.587*d[q+W*4+1] + 0.114*d[q+W*4+2]; e += Math.abs(l - r) + Math.abs(l - u); m++; } return e/m; };
+    res.push({ code: c, psnr: +(10*Math.log10(255*255/Math.max(1e-9, se/n))).toFixed(2), sharp: +(edge(x)/Math.max(1e-9, edge(y))).toFixed(3) });
   }
   return res;
 };
