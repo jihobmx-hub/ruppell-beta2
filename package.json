@@ -1,0 +1,13 @@
+{
+  "name": "ruppell-site",
+  "private": true,
+  "description": "RUPPELL BMX ACADEMY 홈페이지. 사이트 자체는 설치 없이 동작하고, 이 파일은 자동 테스트용입니다.",
+  "scripts": {
+    "build": "bash build.sh",
+    "test": "playwright test",
+    "test:video": "playwright test --project=video-full"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0"
+  }
+}

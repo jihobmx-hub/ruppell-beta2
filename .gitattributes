@@ -1,0 +1,8 @@
+# 줄바꿈을 모든 컴퓨터에서 같게(LF) 맞춘다. 윈도우에서 새로 받아도 build.sh 결과가 달라지지 않게 한다.
+* text=auto eol=lf
+*.onnx  binary
+*.part1 binary
+*.part2 binary
+*.jpg   binary
+*.png   binary
+*.webp  binary
