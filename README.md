@@ -15,16 +15,16 @@
 | `build.sh` | src 를 합치고 data.txt 값을 채워 `index.html`을 만듦 | |
 | `index.html` | 합쳐진 결과(실제로 보이는 홈페이지) | **직접 고치지 않음** (build.sh가 덮어씀) |
 | `*.jpg`, `*.webp`, `logo.png` | 홈페이지 사진·로고 | 실제 루펠 사진만 |
-| `video/` | 영상 분석(루펠 비디오 시스템). `app.js` 하나가 프로그램 전체 | 고침(규칙은 CLAUDE.md) |
+| `video/` | 영상 분석(루펠 비디오 시스템). `app.js` 가 본체, `save-plan.js` 는 저장 크기·fps·화질 계산 | 고침(규칙은 CLAUDE.md) |
 | `video/models/` | 분석 모델. 큰 모델은 `.part1`, `.part2` 두 조각 | 고치지 않음 |
-| `tests/` | 자동 테스트 | 기능을 바꾸면 같이 고침 |
+| `tests/` | 자동 테스트. `tests/tools/` 는 저장 화질과 통신을 재는 도구 | 기능을 바꾸면 같이 고침 |
 
 ## 작업 순서
 
 1. 시작 전에 최신본 받기: `git pull`
 2. `src/` 또는 `video/`를 고칩니다. 가격·주소 같은 값은 `src/data.txt`에서만 고칩니다.
 3. 홈페이지를 고쳤으면 `bash build.sh`
-4. `npm test` 로 자동 테스트를 돌립니다(처음 한 번은 `npm install`). 자세한 것은 `TESTING.md`.
+4. `npm test` 로 자동 테스트를 돌립니다(처음 한 번은 `npm install`). 영상 분석을 고쳤으면 `npm run test:video` 도. 자세한 것은 `TESTING.md`.
 5. 브라우저로 PC와 폰 폭(390, 360)을 직접 봅니다.
 6. `git add -A && git commit -m "무엇을 바꿨는지" && git push`
 7. 1~5분 뒤 실제 주소에서 PC·폰 화면을 다시 봅니다.
@@ -36,9 +36,12 @@
 | 문서 | 내용 |
 |---|---|
 | `CLAUDE.md` | Claude가 먼저 읽는 작업 규칙(구조·문구·디자인·영상 분석 규칙) |
-| `ARCHITECTURE.md` | 구조, 데이터 흐름, 앞으로 붙일 기능의 자리, 도메인을 옮길 때 할 일 |
+| `ARCHITECTURE.md` | 지금 구조, 영상 분석·저장 처리 순서, 알려진 약점, 영상 분석 코드를 나누는 계획 |
 | `SECURITY.md` | 개인정보·비밀 키·외부 서비스 규칙과 지금 알려진 위험 |
-| `TESTING.md` | 테스트 돌리는 법과 무엇을 검사하는지 |
+| `TESTING.md` | 테스트 돌리는 법, 무엇을 검사하는지, 실제 폰 점검표 |
+| `ROADMAP.md` | (설계만) 기술 선택 평가, 로그인·비회원 결제·데이터 구조·보안·미성년자 개인정보, 만드는 순서 |
+| `DEPLOYMENT.md` | (계획만) 호스팅·도메인 이전 순서, 보안 헤더, 검색 준비, 예상 운영 비용 |
+| `LICENSE_REPORT.md` | 쓰는 라이브러리·모델·글꼴의 라이선스와 유료 서비스에 써도 되는지 |
 | `CHANGELOG.md` | 구조가 바뀐 기록 |
 
 ## 지킬 것
