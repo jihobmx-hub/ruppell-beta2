@@ -87,6 +87,7 @@ img{display:block}
 .hero .in{position:relative;margin-top:-64px;padding-bottom:24px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
 .hero .lb::before{display:none}
 .hero .lb{text-shadow:0 0 12px #000,0 0 4px #000}
+.hero .d{font-size:clamp(26px,8vw,31px)}
 .hero .hsub{margin-top:-2px;font-size:17px;font-weight:700;line-height:1.45;color:#fff;opacity:.9;text-shadow:0 0 12px #000,0 0 4px #000}
 .doors{display:grid;grid-template-columns:1fr 1fr;gap:4px;width:100%;margin-top:8px}
 .door{background:var(--card);min-height:96px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;transition:background .15s}
@@ -142,6 +143,7 @@ img{display:block}
 .name .sl{color:var(--sky);font-weight:700}
 .foot{background:var(--black);color:var(--muted);font-size:13px}
 .foot .in{padding-block:32px;display:flex;flex-direction:column;gap:6px}
+.foot a{color:inherit;text-decoration:underline;text-underline-offset:3px}.foot a:hover{color:#fff}
 
 /* 안쪽 화면 머리 */
 .vh{padding-block:32px 0}
@@ -330,7 +332,8 @@ fieldset .tabs{margin-top:0}
   .hero .ph{position:absolute;top:0;left:50%;transform:translateX(-50%);height:100%;width:auto;max-width:none;max-height:none;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14%,#000 86%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 14%,#000 86%,transparent 100%)}
   .hero .fade{height:100%;max-height:none;background:linear-gradient(180deg,rgba(0,0,0,0) 36%,rgba(0,0,0,.82) 54%,#000 78%)}
   .hero .in{margin-top:0;width:100%;padding-bottom:48px;gap:24px}
-  .hero .hsub{font-size:24px;margin-top:-8px}
+  .hero .hsub{font-size:22px;margin-top:-8px}
+  .hero .d{font-size:64px}
 
   .doors{max-width:960px;margin-top:16px}
   .door{min-height:112px;padding:20px 28px;flex-direction:row;align-items:center;gap:16px}
@@ -460,11 +463,11 @@ fieldset .tabs{margin-top:0}
   <section class="rec"><div class="in"><div class="cells">
     <div><b>국가대표</b><span>전 BMX 프리스타일 · 대한체육회</span></div>
     <div><b>국내 최초</b><span>아시아 선수권 대회 입상 · BMX 프리스타일</span></div>
-    <div><b>국가대표 코치</b><span>2023 하계 BMX 청소년</span></div>
+    <div><b>국가대표 코치</b><span>2023 · BMX 청소년 국가대표</span></div>
   </div></div></section>
 
   <section class="sec" id="why"><div class="in">
-    <div class="hd"><span class="lb">WHY RUPPELL</span><h2 class="h2">루펠을 고르는 이유</h2></div>
+    <div class="hd"><h2 class="h2">Why RUPPELL?</h2></div>
     <ol class="why">
       <li><i>01</i><h3 class="h3">헤드 코치가 직접 봅니다</h3><p>수업도 영상 분석도 국가대표 출신 헤드 코치가 직접 합니다.</p></li>
       <li><i>02</i><h3 class="h3">실력에 맞는 자리에서 시작합니다</h3><p>반은 타는 모습을 직접 보고 정합니다.</p></li>
@@ -874,7 +877,7 @@ fieldset .tabs{margin-top:0}
 </main>
 
 <footer class="foot"><div class="in">
-  <span>RUPPELL BMX ACADEMY · <span class="nb">문의 010-7485-8084</span> · <span class="nb">인스타그램 @ruppell_bmx_team</span></span>
+  <span>RUPPELL BMX ACADEMY · <span class="nb">문의 010-7485-8084</span> · <a class="nb" href="https://www.instagram.com/ruppell.bmx/" target="_blank" rel="noopener">인스타그램 @ruppell.bmx</a></span>
   <span>사업자등록번호 675-54-01021</span>
 </div></footer>
 
