@@ -27,7 +27,7 @@ test('index.html 에 채워지지 않은 {{이름}} 과 옛 주소가 없다', (
 function sandbox(change){
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ruppell-build-'));
   fs.cpSync(path.join(ROOT, 'src'), path.join(dir, 'src'), { recursive: true });
-  fs.copyFileSync(path.join(ROOT, 'build.sh'), path.join(dir, 'build.sh'));
+  fs.copyFileSync(process.env.RUPPELL_BUILD_SH || path.join(ROOT, 'build.sh'), path.join(dir, 'build.sh'));   // RUPPELL_BUILD_SH: 고치기 전 build.sh 로 같은 검사를 돌려 볼 때만 쓴다
   fs.writeFileSync(path.join(dir, 'index.html'), 'OLD');
   change(dir);
   let code = 0, out = '';
@@ -87,3 +87,73 @@ for (const [name, change] of DATA_BAD){
     expect(r.html, 'index.html 을 건드리면 안 된다').toBe('OLD');
   });
 }
+
+// ---- 2026-12-16 3차 교차 검토 ----
+// ① 정상 값인데 막히던 것: 작은따옴표가 든 제목, &가 든 주소. → 들어가는 자리(HTML·자바스크립트)에 맞게 바꿔 넣는다.
+const setData = (k, v) => dir => { const f = path.join(dir, 'src', 'data.txt'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(new RegExp('^' + k + '=.*$', 'm'), () => k + '=' + v)); };
+test("data.txt: 작은따옴표가 든 제목(Ruppell's BMX)은 만들어지고, HTML 자리에 안전하게 들어간다", () => {
+  const r = sandbox(setData('설정_사이트_제목', "Ruppell's BMX & Friends"));
+  expect(r.code, r.out).toBe(0);
+  expect(r.html).toContain('<title>Ruppell&#39;s BMX &amp; Friends</title>');
+});
+test('data.txt: &가 든 https 주소(a=1&b=2)는 만들어지고, 자바스크립트 글자열 안에 그대로 들어간다', () => {
+  const url = 'https://script.google.com/macros/s/abc/exec?a=1&b=2';
+  const r = sandbox(setData('설정_현재인원_주소', url));
+  expect(r.code, r.out).toBe(0);
+  expect(r.html).toContain('fetch("' + url + '")');
+});
+test('data.txt: 큰따옴표·작은따옴표가 든 제목도 자바스크립트나 HTML 을 깨뜨리지 않는다', () => {
+  const r = sandbox(setData('설정_사이트_제목', 'A "B" \'C\''));
+  expect(r.code, r.out).toBe(0);
+  expect(r.html).toContain('<title>A &quot;B&quot; &#39;C&#39;</title>');
+});
+// ② 잘못된 값인데 통과하던 것
+const DATA_BAD3 = [
+  ['주소에 사이트 이름이 없음(https://?)', setData('설정_현재인원_주소', 'https://?')],
+  ['주소에 빈칸',                          setData('설정_현재인원_주소', 'https://a.com/x y')],
+  ['주소에 따옴표',                        setData('설정_현재인원_주소', 'https://a.com/");alert(1);("')],
+  ['온라인 가격의 쉼표가 잘못됨(1,,000)',  setData('온라인_1건', '1,,000')],
+  ['온라인 가격의 쉼표 자리가 틀림(99,00)', setData('온라인_1건', '99,00')],
+  ['전화번호가 줄표뿐(---)',               setData('설정_문의_전화', '---')],
+  ['전화번호 자릿수가 모자람',             setData('설정_문의_전화', '010-12-34')],
+  ['사업자번호가 줄표뿐(--)',              setData('설정_사업자번호', '--')],
+  ['사업자번호 자릿수가 틀림',             setData('설정_사업자번호', '6755401021')],
+  ['수업 시간에 기호',                     setData('정규_입문_수업', '2시간;alert(1)')],
+  ['값에 역슬래시',                        setData('설정_사이트_제목', 'A\\B')],
+];
+for (const [name, change] of DATA_BAD3){
+  test('data.txt 가 잘못되면 멈춘다(3차): ' + name, () => {
+    const r = sandbox(change);
+    expect(r.code, r.out).not.toBe(0);
+    expect(r.html, 'index.html 을 건드리면 안 된다').toBe('OLD');
+  });
+}
+// ③ 화면 확인이 app.js 의 띄어쓰기에 기대던 것: "var views=" 를 "var views = " 로 쓰면 확인이 통째로 빠졌다
+const editFile = (rel, fn) => dir => { const f = path.join(dir, rel); fs.writeFileSync(f, fn(fs.readFileSync(f, 'utf8'))); };
+test('화면 목록을 띄어 쓰고(var views = [ … ]) 화면 id 를 바꿔도 멈춘다', () => {
+  const r = sandbox(dir => {
+    editFile('src/app.js', t => { expect(t).toContain('var views=['); return t.replace('var views=[', 'var views = [ ').replace('"home",', "'home' ,\n   "); })(dir);
+    editFile('src/pages/10-home.html', t => { expect(t).toContain('id="v-home"'); return t.replace('id="v-home"', 'id="v-first"'); })(dir);
+  });
+  expect(r.code, r.out).not.toBe(0);
+  expect(r.out).toContain('v-home');
+  expect(r.html).toBe('OLD');
+});
+test('화면 목록을 띄어 써도 화면이 다 있으면 만들어진다', () => {
+  const r = sandbox(editFile('src/app.js', t => t.replace('var views=[', 'var views = [ ')));
+  expect(r.code, r.out).toBe(0);
+});
+test('app.js 에서 화면 목록을 찾지 못하면 통과시키지 않고 멈춘다', () => {
+  const r = sandbox(editFile('src/app.js', t => t.replace('var views=[', 'var pages=[')));
+  expect(r.code, r.out).not.toBe(0);
+  expect(r.html).toBe('OLD');
+});
+test('OUT 을 주면 그 자리에 만들고 작업 폴더의 index.html 은 건드리지 않는다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ruppell-out-')), out = path.join(dir, 'x.html'), file = path.join(ROOT, 'index.html'), before = fs.readFileSync(file);
+  try{
+    execFileSync('bash', ['build.sh'], { cwd: ROOT, stdio: 'pipe', env: { ...process.env, OUT: out.replace(/\\/g, '/') } });
+    expect(fs.readFileSync(out).equals(before), 'OUT 에 만든 것이 index.html 과 같다').toBe(true);
+    expect(fs.readFileSync(file).equals(before)).toBe(true);
+  }finally{ fs.rmSync(dir, { recursive: true, force: true }); }
+});
+

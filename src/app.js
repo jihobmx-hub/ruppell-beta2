@@ -128,15 +128,14 @@
   kidSync();
   $$("input[name=product]").forEach(function(r){r.addEventListener("change",function(){$("#p-err").hidden=true;});});
 
-  /* 미리보기: 실제 이름·연락처 없이 예시로 채워 끝까지 눌러 볼 수 있게 합니다 */
+  /* 미리보기: 이름·나이·연락처 칸은 HTML 에서 예시 값으로 잠가 두었습니다(readonly. 실제 개인정보를 받지 않습니다).
+     이 단추는 나머지 고르는 칸만 예시로 채웁니다. 동의 칸은 채우지 않습니다(누른 사람 대신 동의한 것처럼 만들지 않습니다). */
   $$("[data-example]").forEach(function(b){b.addEventListener("click",function(){
-    var set=function(q,v){var e=$(q); if(e) e.value=v;}, chk=function(q){var e=$(q); if(e) e.checked=true;};
     if(b.closest("form").id==="f-off"){
       d.value="BMX 프리스타일"; fillClass(); c.selectedIndex=1; summary();
-      set("#o-child","김루펠"); set("#o-age","9"); set("#o-parent","김보호"); set("#o-phone","010-0000-0000"); chk("#o-agree");
     }else{
-      chk("#n-p0"); $("#p-err").hidden=true; chk("#n-t1"); kidSync();
-      set("#n-bike","BMX 프리스타일"); set("#n-name","김루펠"); set("#n-phone","010-0000-0000"); chk("#n-safe"); chk("#n-agree");
+      $("#n-p0").checked=true; $("#p-err").hidden=true; $("#n-t1").checked=true; kidSync();
+      $("#n-bike").value="BMX 프리스타일";
     }
   });});
 

@@ -46,14 +46,19 @@ test('24fps 원본은 24fps 로: 30fps 칸에 맞추느라 장면을 겹치지 �
   assert.equal(p.real, 72); assert.equal(p.shots, 72); assert.ok(Math.abs(p.fps - 24) < 0.01);
 });
 
-test('느린 저장: 같은 원본 장면을 오래 보여 줄 뿐 새 장면을 만들지 않고, 24fps 아래로 내려가지 않는다', () => {
+// 2026-12-16 기대값 바꿈(3차 검토). 예전에는 "24fps 아래로 내려가지 않게 같은 장면을 2~4번 넣는다"가 정답이었다.
+// 최신 제품 규칙은 "같은 장면을 되풀이해 넣어 fps 를 올리지 않는다"이다 → 원본 장면은 한 번씩만 넣고, 보이는 시간만 늘린다(30fps 0.5배 = 15fps, 0.25배 = 7.5fps).
+test('느린 저장: 원본 장면을 한 번씩만 넣고 보이는 시간만 늘린다(같은 장면을 되풀이해 넣지 않는다)', () => {
   const src = { w: 1080, h: 1920, fps: 30, times: times(30, 2) };
   const half = planSave(src, span(2), 'high', 0.5), quarter = planSave(src, span(2), 'high', 0.25);
-  assert.equal(half.real, 60); assert.ok(reps(half).every(r => r === 2)); assert.ok(Math.abs(half.seconds - 4) < 0.01); assert.ok(Math.abs(half.fps - 30) < 0.01);
-  assert.equal(quarter.real, 60); assert.ok(reps(quarter).every(r => r === 4)); assert.ok(Math.abs(quarter.seconds - 8) < 0.01);
+  assert.equal(half.real, 60); assert.equal(half.shots, 60); assert.ok(reps(half).every(r => r === 1)); assert.ok(Math.abs(half.seconds - 4) < 0.01); assert.ok(Math.abs(half.fps - 15) < 0.01);
+  assert.equal(quarter.real, 60); assert.equal(quarter.shots, 60); assert.ok(reps(quarter).every(r => r === 1)); assert.ok(Math.abs(quarter.seconds - 8) < 0.01); assert.ok(Math.abs(quarter.fps - 7.5) < 0.01);
   const s60 = planSave({ w: 1080, h: 1920, fps: 60, times: times(60, 2) }, span(2), 'high', 0.5);
-  assert.equal(s60.real, 120); assert.ok(reps(s60).every(r => r === 1)); assert.ok(Math.abs(s60.fps - 30) < 0.01);   // 60fps 원본은 0.5배에서도 장면이 다 살아 있다
-  for (const p of [half, quarter, s60]) assert.ok(p.fps >= 23.9);
+  assert.equal(s60.real, 120); assert.equal(s60.shots, 120); assert.ok(Math.abs(s60.fps - 30) < 0.01);
+  for (const p of [half, quarter, s60]){   // 한 장면이 보이는 시간 = 원본 길이 ÷ 속도, 장면 시각은 원본 순서 그대로
+    assert.ok(p.list.every(f => Math.abs(f.od - f.d/p.sp) < 1e-9));
+    assert.ok(p.list.every((f, i) => !i || f.t > p.list[i-1].t));
+  }
 });
 
 test('장면 간격이 들쭉날쭉한 영상(VFR): 원본 시각을 그대로 따른다', () => {
@@ -93,8 +98,8 @@ test('23.976fps 원본(영화·방송용): 장면을 두 번씩 넣지 않는다
   assert.equal(p.shots, p.real); assert.ok(Math.abs(p.fps - fps) < 0.01, '저장 fps ' + p.fps.toFixed(3));
   const p2997 = planSave({ w: 1080, h: 1920, fps: 30000/1001, times: times(30000/1001, 3) }, span(3), 'high', 1);
   assert.ok(reps(p2997).every(r => r === 1));
-  const slow = planSave({ w: 1080, h: 1920, fps, times: times(fps, 3) }, span(3), 'high', 0.5);
-  assert.ok(reps(slow).every(r => r === 2), '0.5배는 두 번씩');
+  const slow = planSave({ w: 1080, h: 1920, fps, times: times(fps, 3) }, span(3), 'high', 0.5);   // 2026-12-16 기대값 바꿈: 예전에는 '0.5배는 두 번씩'. 지금은 한 번씩만 넣고 fps 가 절반이 된다
+  assert.ok(reps(slow).every(r => r === 1), '0.5배도 한 번씩'); assert.equal(slow.shots, slow.real); assert.ok(Math.abs(slow.fps - fps/2) < 0.01);
 });
 test('120fps 원본인데 시각표를 못 쓰는 경우(폰의 넘기기 저장): 30fps 로 떨어지지 않고 화질 단계의 한도(60fps)로 저장한다', () => {
   const src = { w: 2160, h: 3840, fps: 119.95, times: null };

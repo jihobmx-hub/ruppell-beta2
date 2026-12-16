@@ -86,3 +86,35 @@ test('화면 시각과 파일 시각의 차이를 재서 알면(offsetSec) 넘�
   const p = planFor({ ...base, offsetSec: -0.005 }, span(3), 'high', 1, false);
   assert.equal(p.grid, false); assert.equal(p.seekOff, -0.005); assert.ok(p.real >= 88);
 });
+
+// ---- 2026-12-16 3차 교차 검토: 실제 Edge 에서 잰 조건 ----
+// 첫 장면이 0.005초에서 시작하는 120fps 2초 영상. Edge 는 파일 시각을 그대로 화면 시각으로 쓴다(잰 차이 0). 영상 길이는 2.000초로 읽힌다.
+// 마지막 장면(1.9967~2.005초)의 가운데가 2.0008초라서, '가운데가 구간 안' 규칙만으로는 그 한 장이 빠졌다(239장).
+test('3차: 구간이 영상 끝까지면 마지막 장면을 빼지 않는다(시각 차이 0, 첫 장면 0.005초 → 240장)', () => {
+  const src = { w: 720, h: 1280, fps: 120, times: times(120, 2, 0.005), off: 0 };
+  const cut = planSave(src, { a: 0, b: 2, n: 60, step: 1/30 }, 'high', 0.5);
+  assert.equal(cut.real, 239, '끝까지라는 표시가 없으면 가운데 규칙 그대로(구간 중간을 자른 경우)');
+  const all = planSave(src, { a: 0, b: 2, n: 60, step: 1/30, fromStart: true, toEnd: true }, 'high', 0.5);
+  assert.equal(all.real, 240); near(all.seconds, 4, 0.001); near(all.fps, 60, 0.01);
+  assert.equal(all.list[all.list.length - 1].t, src.times[239][0]);
+});
+test('3차: 구간이 영상 처음부터면 첫 장면을 빼지 않는다(화면 시각이 파일보다 0.005초 빠른 경우)', () => {
+  const src = { w: 720, h: 1280, fps: 120, times: times(120, 2, 0), off: -0.005 };     // 첫 장면의 화면 시각 -0.005 ~ 0.0033초, 가운데 -0.0008초
+  assert.equal(planSave(src, { a: 0, b: 2, n: 60, step: 1/30 }, 'high', 0.5).real, 239);
+  assert.equal(planSave(src, { a: 0, b: 2, n: 60, step: 1/30, fromStart: true, toEnd: true }, 'high', 0.5).real, 240);
+});
+
+
+// 3차 검토: 위의 경로 전환 검사는 전환 전후의 비트레이트가 우연히 같은 조건이라, 값을 안 바꿔도 통과할 수 있었다.
+// 전환 전후가 실제로 다른 조건: 시각표는 있는데(60fps) 원본 fps 와 화면 시각 차이를 모르는 영상. 바로 풀기는 시각표로 30fps, 넘기기는 1/30초 간격이라 15fps 가 된다.
+test('3차: 경로가 바뀌면 비트레이트도 실제로 달라지고, 인코더와 기록에는 바뀐 값이 들어간다', async () => {
+  const pc = { handheld: false, roomy: true, forced: null };
+  const info = { w: 1080, h: 1920, fps: 0, times: times(60, 2, 0.005), trust: false, track: {}, canDecode: true, hdr: false };
+  const asked = [], before = SP.planFor({ ...info }, span(2), 'high', 0.5, true);      // 전환 전(바로 풀기)의 계획
+  const S = await SP.settle(info, span(2), 'high', 0.5, pc, { can: async p => { asked.push(p.bitrate); return true; }, checkDirect: async () => '장면 시각이 화면과 어긋남' });
+  assert.equal(S.direct, false);
+  assert.ok(Math.abs(before.fps - S.plan.fps) > 1, '전환 전 fps ' + before.fps + ' 와 후 ' + S.plan.fps + ' 가 달라야 이 검사가 뜻이 있다');
+  assert.notEqual(before.bitrate, S.plan.bitrate, '전환 전(' + before.bitrate + ')과 후(' + S.plan.bitrate + ')의 비트레이트가 달라야 한다');
+  assert.ok(asked.length > 0 && asked.every(b => b === S.plan.bitrate), '인코더에는 바뀐 뒤의 값만 물어본다(전환 전 값으로 인코더를 만들지 않는다): ' + asked.join(','));
+  assert.equal(S.plan.bitrate, saveBitrate(SAVE_Q.high, S.plan.W, S.plan.H, S.plan.fps));
+});

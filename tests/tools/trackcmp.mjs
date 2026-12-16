@@ -34,7 +34,7 @@ try{
         const iS = pick ? raw.findIndex(Boolean) : -1, a = run(OLD, iS), b = run(NEW, iS);
         let lost = 0, gained = 0, unfill = 0; for (let i = 0; i < a.line.length; i++){ if (a.line[i] !== '.' && b.line[i] === '.'){ lost++; if (a.line[i] === 'f') unfill++; } if (a.line[i] === '.' && b.line[i] !== '.') gained++; }
         const cnt = s => s.replace(/\./g, '').length;
-        return { n: raw.length, found: raw.filter(Boolean).length, riders2: window.__riders2, iS, old: { drawn: cnt(a.line), fill: (a.line.match(/f/g) || []).length, segs: a.segs, kept: a.kept }, now: { drawn: cnt(b.line), fill: (b.line.match(/f/g) || []).length, segs: b.segs, kept: b.kept, tracks: b.tracks }, lost, lostWasFill: unfill, gained, app: { ok: window.__pre.ok, fill: window.__pre.fill }, oldLine: a.line, newLine: b.line };
+        return { n: raw.length, found: raw.filter(Boolean).length, riders2: window.__riders2, det1: raw.filter(c => c && c.riders === 1).length, det0: raw.filter(c => c && !c.riders).length, iS, old: { drawn: cnt(a.line), fill: (a.line.match(/f/g) || []).length, segs: a.segs, kept: a.kept }, now: { drawn: cnt(b.line), fill: (b.line.match(/f/g) || []).length, segs: b.segs, kept: b.kept, tracks: b.tracks }, lost, lostWasFill: unfill, gained, app: { ok: window.__pre.ok, fill: window.__pre.fill }, oldLine: a.line, newLine: b.line };
       }, pickIt);
       const { oldLine, newLine, ...head } = r;
       console.log('###', path.basename(file).replace(/[^\x20-\x7e]/g, '?'), pickIt ? '[라이더 고름]' : '[자동]', '분석', t.analyzeSec + 's', JSON.stringify(head));

@@ -5,46 +5,60 @@ export const SAVE_Q = {   // long: 저장 영상의 긴 변 한도(원본보다 
   high:   { name: '고화질',     long: 1920, fps: 60, mbps: 10 },
   max:    { name: '최고 화질',  long: 3840, fps: 60, mbps: 18 },
 };
-export const SAVE_MIN_FPS = 24;   // 느린 속도로 저장할 때, 같은 장면을 되풀이해 넣어 이 fps 아래로 내려가지 않게 한다(메신저·SNS 가 느린 fps 영상을 잘못 다루는 일을 피한다)
 export const SAVE_MAX_MB = 400;   // 저장 파일은 다 만들 때까지 메모리에 들고 있다. 이보다 커질 것 같으면 시작하지 않고 알린다
 export const even = x => Math.max(2, Math.round(x) & ~1);   // 인코더는 짝수 크기만 받는다
 export const saveBitrate = (q, W, H, fps) => Math.round(Math.min(60e6, Math.max(1e6, q.mbps*1e6 * Math.pow(W*H/2073600, 0.85) * Math.pow(Math.min(60, Math.max(15, fps))/30, 0.7))));
 
 // 저장하면 어떻게 나올지 계산한다(크기·fps·길이·용량·장면 목록). 실제 저장도 이 계산을 그대로 쓴다.
-//   src:  { w, h, fps, times }  원본의 크기, fps, 장면 시각표 [[시각, 길이], ...] (없으면 null)
-//   span: { a, n, step }         분석한 구간의 시작(초), 칸 수, 한 칸 길이(초)
-//   qKey: 'normal' | 'high' | 'max',  sp: 저장 속도(1, 0.5, 0.25)
+//   src:  { w, h, fps, times, off }  원본의 크기, fps, 장면 시각표 [[파일 시각, 길이], ...] (없으면 null), off: 화면 시각 - 파일 시각(확인된 값만. 모르면 0)
+//   span: { a, n, step, b }           분석한 구간의 시작(초), 칸 수, 한 칸 길이(초), 끝(초. 없으면 a + n×step)
+//   qKey: 'normal' | 'high' | 'max',  sp: 저장 속도(0.5, 0.25. 1 은 내부 검사용)
+// 시간은 세 가지를 따로 다룬다.
+//   ① 파일 시각 t  : 원본 파일에 적힌 장면 시각. 바로 풀기(디코더)에서 장면을 찾을 때만 쓴다.
+//   ② 화면 시각 ts : 브라우저 영상 요소의 시각 = t + off. 구간 고르기, 넘기기, 관절·고스트 좌표는 모두 이 시각이다(분석이 화면 시각으로 이루어졌기 때문).
+//   ③ 저장 시각 ot : 만들어지는 MP4 안의 시각 = (ts - 첫 장면의 ts) ÷ 속도.
+// 구간에 드는 장면: 장면의 가운데(ts + 길이/2)가 [a, b) 안에 있는 장면. 가운데가 구간 밖인 장면은 빠진 것이 아니라 구간 밖의 장면이다.
+// 원본 장면은 한 번씩만 넣는다. 느리게 저장하면 장면 수는 그대로이고 한 장면이 보이는 시간만 길어진다(같은 장면을 되풀이해 넣어 fps 를 올리지 않는다).
 export function planSave(src, span, qKey, sp){
-  const q = SAVE_Q[qKey] || SAVE_Q.high, a = span.a, b = span.a + span.n*span.step;
+  const q = SAVE_Q[qKey] || SAVE_Q.high, a = span.a, b = typeof span.b === 'number' ? span.b : span.a + span.n*span.step, off = src.times && src.off ? src.off : 0;
   const sw = src.w, sh = src.h, k = Math.min(1, q.long / Math.max(sw, sh));   // 1 을 넘지 않는다 = 원본보다 키우지 않는다
   const W = even(sw*k), H = even(sh*k);
-  // 원본 장면 목록(구간 안).
-  let fr = src.times ? src.times.filter(x => x[0] + x[1]/2 >= a && x[0] + x[1]/2 < b) : null, grid = false;
+  // 원본 장면 목록(구간 안): [파일 시각, 길이, 화면 시각, 앞 장면과의 간격]
+  let fr = null, grid = false;
+  if(src.times){
+    fr = [];
+    for(let i = 0; i < src.times.length; i++){
+      const x = src.times[i], ts = x[0] + off, c = ts + x[1]/2;
+      // 구간 안인가: 장면이 보이는 시간의 가운데가 구간 안에 있으면 넣는다.
+      // 단, 구간이 영상의 맨 처음·맨 끝까지면(span.fromStart·span.toEnd) 그쪽 끝의 장면은 가운데 위치와 상관없이 넣는다.
+      //   (실제 Edge 에서 잰 경우: 첫 장면이 0.005초에서 시작하는 120fps 2초 영상은 영상 길이가 2.000초로 읽히는데 마지막 장면의 가운데는 2.0008초 → 예전에는 그 한 장이 빠져 239장)
+      if((span.fromStart || c >= a) && (span.toEnd || c < b)) fr.push([x[0], x[1], ts, i ? Math.min(x[1], x[0] - src.times[i-1][0]) : x[1]]);
+    }
+  }
   // 시각표를 못 쓰면 고른 간격으로 넘긴다(grid). 1초에 넘길 장면 수 = min(원본 fps, 화질 한도 fps ÷ 저장 속도).
-  //   120fps 원본, 한도 60fps: 1배 → 60장/초(60fps) · 0.5배 → 120장/초(60fps) · 0.25배 → 120장/초(30fps). 느리게 저장할수록 원본 장면을 더 많이 쓴다.
-  //   (예전에는 속도를 보지 않고 min(원본, 한도)만 써서 0.5배가 30fps, 0.25배는 같은 장면을 두 번씩 넣었다)
-  // 원본 fps 도 모르면 분석 칸(1/30초)으로 본다.
+  //   120fps 원본, 한도 60fps: 0.5배 → 120장/초(60fps) · 0.25배 → 120장/초(30fps). 느리게 저장할수록 원본 장면을 더 많이 쓴다.
+  // 원본 fps 도 모르면 분석 칸(1/30초)으로 본다(이때 fps 는 실제 값이 아니라 어림이다 → fpsKnown=false).
   if(!fr || !fr.length){
     grid = true;
     const g = src.fps > 0 ? 1/Math.min(src.fps, q.fps/sp) : span.step, m = Math.max(1, Math.floor((b - a)/g + 1e-6));
-    fr = []; for(let j = 0; j < m; j++) fr.push([a + j*g, g]);
+    fr = []; for(let j = 0; j < m; j++) fr.push([a + j*g, g, a + j*g, g]);
   }
-  // 저장 영상의 시간축(원본 시각 ÷ 속도)을 화질 한도 fps 의 칸으로 나누고, 한 칸에 원본 장면을 하나만 쓴다. 같은 칸에 또 들어온 장면은 버리고 앞 장면을 그만큼 오래 보여 준다.
+  // 저장 영상의 시간축을 화질 한도 fps 의 칸으로 나누고, 한 칸에 원본 장면을 하나만 쓴다. 같은 칸에 또 들어온 장면은 버리고 앞 장면을 그만큼 오래 보여 준다.
   //   120fps → 두 장면에 하나, 90fps → 세 장면에 둘(60fps), 65fps → 13장면에 하나를 버림(60fps). 쓰는 장면은 모두 실제 원본 장면이고 시각도 원본 그대로다(섞거나 새로 만들지 않는다).
   //   0.13 칸의 여유: 시각이 1ms 단위로 반올림된 60fps 원본(16·17·17ms)의 장면을 버리지 않게 한다.
-  const t0 = fr[0][0], cell = 1/q.fps, list = []; let lastCell = -1;
-  for(const [t, d] of fr){
-    const ot = (t - t0)/sp, od = d/sp, L = list[list.length - 1], c = Math.floor(ot/cell + 0.13);
+  const t0 = fr[0][2], cell = 1/q.fps, list = []; let lastCell = -1;
+  for(const [t, d, ts, gapB] of fr){
+    const ot = (ts - t0)/sp, od = d/sp, L = list[list.length - 1], c = Math.floor(ot/cell + 0.13);
     if(L && c <= lastCell){ L.od = ot + od - L.ot; continue; }
-    lastCell = c; list.push({ t, d, ot, od });
+    lastCell = c; list.push({ t, ts, d, tol: gapB, ot, od, rep: 1 });
   }
-  // 23.976fps 는 24fps 로 친다(여유 0.05). 여유가 없으면 한 장면 길이×24 가 1.001 이 되어 모든 장면을 두 번씩 넣게 된다.
-  let shots = 0; for(const f of list){ f.rep = Math.max(1, Math.ceil(f.od*SAVE_MIN_FPS - 0.05)); shots += f.rep; }
+  const shots = list.length;
   const seconds = list.length ? list[list.length - 1].ot + list[list.length - 1].od : 0, fps = seconds ? shots/seconds : 30;
-  const srcFps = src.fps || (fr.length > 1 ? (fr.length - 1)/(fr[fr.length - 1][0] - fr[0][0]) : 30);
+  const fpsKnown = src.fps > 0 || !grid;
+  const srcFps = src.fps || (fr.length > 1 ? (fr.length - 1)/(fr[fr.length - 1][2] - fr[0][2]) : 30);
   const bitrate = saveBitrate(q, W, H, fps);
-  const srcCount = grid && src.fps > 0 ? Math.floor((b - a)*src.fps + 1e-6) : fr.length;   // 구간 안의 원본 장면 수(어림)
-  return { q, qKey, sp, W, H, list, shots, seconds, fps, srcFps, bitrate, mb: bitrate*seconds/8/1048576, real: list.length, sw, sh, grid, seekOff: 0, smaller: W < sw - 1 || list.length < srcCount - 1 };
+  const srcCount = grid && src.fps > 0 ? Math.floor((b - a)*src.fps + 1e-6) : fr.length;   // 구간 안의 원본 장면 수(고른 간격일 때는 어림)
+  return { q, qKey, sp, W, H, list, shots, seconds, fps, srcFps, fpsKnown, bitrate, mb: bitrate*seconds/8/1048576, real: list.length, srcCount, sw, sh, grid, off, seekOff: off, a, b, smaller: W < sw - 1 || list.length < srcCount - 1 };
 }
 
 // 원본 장면을 차례대로 바로 풀어 쓰는 방식을 쓸 수 있는 기기·영상인가. (실제 그림이 화면과 같은지는 저장할 때 한 번 더 확인하고, 그 결과를 info.directBad 에 적어 둔다)
@@ -57,14 +71,15 @@ export function canDirect(info, env){
   return !(env.handheld || (info.w*info.h > 2.6e6 && !env.roomy));
 }
 // 저장 전 안내와 실제 저장이 같이 쓰는 계산.
-// 넘기기(영상 요소로 한 장면씩)에서 시각표를 쓰려면 "화면의 시각 = 파일의 시각 + 차이"를 알아야 한다:
-//   trust(첫 장면이 0초) 이면 차이 0, offsetSec 은 실제로 재서 알아낸 차이(app.js 의 calibrate). 둘 다 아니면 시각표를 쓰지 않고 고른 간격으로 넘긴다.
+// 시각표를 쓰려면 "화면 시각 = 파일 시각 + 차이"를 알아야 한다:
+//   trust(첫 장면이 0초)이면 차이 0. offsetSec 은 실제로 재서 알아낸 차이(app.js 의 calibrate). 확인된 차이만 쓴다(첫 시각을 무조건 빼지 않는다).
+//   바로 풀기: 시각표를 그대로 쓴다. 차이를 모르면 0 으로 두고, 그림이 화면과 같은 시각인지는 저장할 때 directOk 가 확인한다.
+//   넘기기: 차이를 알 때만 시각표를 쓰고, 모르면 고른 간격으로 넘긴다.
+export function timeOff(info){ return info.trust ? 0 : typeof info.offsetSec === 'number' ? info.offsetSec : 0; }
 export function planFor(info, span, qKey, sp, direct){
   const known = !info.offset && (info.trust || typeof info.offsetSec === 'number');
   const useTimes = !!info.times && (direct || known);
-  const p = planSave(useTimes ? info : { ...info, times: null }, span, qKey, sp);
-  if(!direct && useTimes && !info.trust) p.seekOff = info.offsetSec;
-  return p;
+  return planSave(useTimes ? { ...info, off: timeOff(info) } : { ...info, times: null, off: 0 }, span, qKey, sp);
 }
 // 이 기기의 인코더가 그 크기를 못 만들면 한 단계씩 낮춘다. 크기가 정해지면 비트레이트와 예상 용량을 그 크기로 다시 계산한다.
 //   can(p): 인코더가 p.W×p.H, p.bitrate 를 만들 수 있는가(Promise<boolean>)

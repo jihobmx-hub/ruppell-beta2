@@ -17,24 +17,36 @@ export const lerpLm = (a, b, k) => a.map((p, i) => ({ x: p.x + (b[i].x - p.x)*k,
 //   크기: 놓친 시간이 짧을수록 비슷해야 한다(바로 다음 장면 1.4배까지, 길어도 2.2배까지).
 //   자리: 놓친 동안 갈 수 있는 거리 안이어야 하고(한 장면에 몸 크기의 0.4배 + 여유 1.5배), 그 안에서도
 //         "가만히 있었다 / 앞에서 오던 속도 그대로 왔다 / 뒤에서 가는 속도 그대로 거슬러 가면 만난다" 중 하나로 설명돼야 한다(여유: 몸 크기의 0.5배 + 장면당 0.25배).
-const boxOf = c => { const b = coreBox(c.lm); return { x: b.x, y: b.y, R: b.ext/0.8 }; };
-const stepOk = (p, q) => Math.hypot(q.x - p.x, q.y - p.y) <= 1.2*q.R;      // 바로 이웃한 두 장면: 몸 크기의 1.2배 안에서 움직였으면 이어진 것으로 본다(예전부터 쓰던 기준)
+export const boxOf = c => { const b = coreBox(c.lm); return { x: b.x, y: b.y, R: b.ext/0.8 }; };
+// 바로 이웃한 두 장면(1/30초): 몸 크기의 1.2배 안에서 움직였고 크기가 1.6배 넘게 달라지지 않았으면 이어진 것으로 본다.
+//   (자리만 보던 예전 기준에 크기를 더했다: 가까이 겹쳐 지나가는 큰 사람·작은 사람을 한 사람으로 잇지 않는다)
+export const adj = (p, q) => Math.hypot(q.x - p.x, q.y - p.y) <= 1.2*q.R && Math.max(p.R, q.R) <= 1.6*Math.min(p.R, q.R);
 // 장면 i 근처의 한 장면당 이동량(시간이 흐르는 방향). dir=-1: i 까지 오던 속도, dir=+1: i 에서 나가는 속도. 실제로 찾은 장면(메운 장면 제외) 최대 3개로 잰다.
 function velAt(T, i, dir){
   let j = i, n = 0;
-  while(n < 3 && T[j + dir] && !T[j + dir].fill && stepOk(boxOf(T[j]), boxOf(T[j + dir]))){ j += dir; n++; }
+  while(n < 3 && T[j + dir] && !T[j + dir].fill && adj(boxOf(T[j]), boxOf(T[j + dir]))){ j += dir; n++; }
   if(!n) return { x: 0, y: 0 };
   const p = boxOf(T[i]), q = boxOf(T[j]);
   return { x: (p.x - q.x)/n*(-dir), y: (p.y - q.y)/n*(-dir) };
 }
-export function sameRider(T, ia, ib){
-  const A = boxOf(T[ia]), B = boxOf(T[ib]), gap = ib - ia, r0 = Math.min(A.R, B.R), r1 = Math.max(A.R, B.R);
-  if(gap < 1 || r1 > r0*Math.min(2.2, 1.35 + 0.05*gap)) return false;
+// 같은 사람인가(상자 둘로 판정). 미리 분석(sameRider)과 재생 중 분석(app.js 의 resultAt)이 이 함수 하나를 같이 쓴다.
+//   A, B: { x, y, R }  gap: 두 장면 사이의 칸 수(1/30초 단위)  va: A 까지 오던 한 칸당 속도, vb: B 에서 나가는 한 칸당 속도(모르면 0)
+export function sameBox(A, B, gap, va = { x: 0, y: 0 }, vb = { x: 0, y: 0 }){
+  if(!(gap >= 1)) return false;
+  if(gap < 1.5 && adj(A, B)) return true;                       // 바로 이웃한 장면
+  const r0 = Math.min(A.R, B.R), r1 = Math.max(A.R, B.R);
+  if(r1 > r0*Math.min(2.2, 1.35 + 0.05*gap)) return false;
   const d = Math.hypot(B.x - A.x, B.y - A.y); if(d > (1.5 + 0.4*gap)*r0) return false;
-  const va = velAt(T, ia, -1), vb = velAt(T, ib, +1);
   const e1 = Math.hypot(B.x - (A.x + va.x*gap), B.y - (A.y + va.y*gap)), e2 = Math.hypot(A.x - (B.x - vb.x*gap), A.y - (B.y - vb.y*gap));
   return Math.min(d, e1, e2) < (0.5 + 0.25*gap)*r0;
 }
+export function sameRider(T, ia, ib){
+  if(ib - ia < 1) return false;
+  return sameBox(boxOf(T[ia]), boxOf(T[ib]), ib - ia, velAt(T, ia, -1), velAt(T, ib, +1));
+}
+// 고친 자세(고스트 교정)를 다른 추적 대상에 옮겨 쓰지 않는다: 장면 i 에 쓸 수 있는 것은 i 와 같은 추적 번호의 장면에서 고친 것뿐이다.
+//   ks: 고친 장면 번호들, tid: 추적 번호 배열(없으면 가리지 않는다)
+export const keysOnTrack = (ks, tid, i) => !tid ? ks : tid[i] < 0 ? [] : ks.filter(k => tid[k] === tid[i]);
 // 그 장면에서 찾은 상자들(사람·자전거)로 '자전거 탄 사람'이 몇 명 보이는지 센다. 화면을 조각내 찾기 때문에 같은 사람이 여러 번 잡힌다 → 가운데가 가까운 상자는 하나로 친다.
 export function countRiders(boxes){
   const cen = b => ({ x: b.x + b.w/2, y: b.y + b.h/2 });
@@ -48,28 +60,31 @@ export function countRiders(boxes){
   return n;
 }
 
-// 이어진 구간으로 나눈다: 자리가 확 바뀌면 다른 사람으로 보고 끊는다.
+// 이어진 구간으로 나눈다: 자리나 크기가 확 바뀌면 다른 사람으로 보고 끊는다(adj). trackIds 와 같은 기준이다.
 export function buildSegs(T){
-  const n = T.length, segs = []; let cur = null;
+  const n = T.length, segs = []; let cur = null, pb = null;
   for(let i = 0; i < n; i++){
-    const c = T[i]; if(!c){ cur = null; continue; }
-    const b = coreBox(c.lm);
-    if(cur && Math.hypot(b.x - cur.ex, b.y - cur.ey) > 1.2*b.ext/0.8) cur = null;   // 자리가 확 바뀌면 다른 사람
+    const c = T[i]; if(!c){ cur = null; pb = null; continue; }
+    const b = boxOf(c);
+    if(cur && !adj(pb, b)) cur = null;
     if(!cur){ cur = { a: i, sx: b.x, sy: b.y, pairs: 0, keep: false }; segs.push(cur); }
-    cur.b = i; cur.ex = b.x; cur.ey = b.y; cur.R = b.ext/0.8; if(c.pair) cur.pairs++;
+    cur.b = i; cur.ex = b.x; cur.ey = b.y; cur.R = b.R; if(c.pair) cur.pairs++; pb = b;
   }
   return segs;
 }
 // 어느 구간을 남길지 정한다(keep). iS: 쓰는 사람이 라이더를 고른 장면 번호(안 골랐으면 -1). 돌려주는 값: 고른 사람이 들어 있는 구간(없으면 null)
 //   라이더를 골랐을 때: 고른 구간 + 그 구간과 이어지는 구간(sameRider)만 남긴다.
-//     이어지지 않는 구간은, 영상에서 자전거 탄 사람이 둘 이상 보인 적이 있으면 자전거가 있어도 버린다(다른 선수일 수 있다).
-//     한 명만 보였으면(혼자 타는 영상) 예전처럼 자전거와 두 번 이상 같이 잡힌 구간은 남긴다.
+//     이어지지 않는 구간은 "혼자 타는 영상"이라는 것이 확인됐을 때만 남긴다(자전거와 두 번 이상 같이 잡힌 구간에 한해):
+//       ① 자전거 탄 사람이 둘 이상 보인 장면이 없고, ② 고른 구간과 그 구간 둘 다에 "사람 찾기를 돌려 한 명만 본 장면(riders === 1)"이 있을 때.
+//     riders 가 0(사람 찾기를 돌리지 않은 장면)뿐이면 다른 선수가 없다고 확인된 것이 아니다 → 남기지 않는다(선을 그리지 않는다).
 //   고르지 않았을 때: 자전거와 두 번 이상 같이 잡힌 구간 + 그와 이어지는 구간.
 export function chooseSegs(segs, iS, T){
   const root = iS >= 0 ? (segs.find(g => g.a <= iS && iS <= g.b) || segs.find(g => g.a <= iS + 10 && iS - 10 <= g.b)) : null;   // 고른 사람이 들어 있는 구간
   if(root || segs.some(g => g.pairs >= 3)){
-    const others = !!root && T.some(c => c && c.riders >= 2);
-    segs.forEach(g => g.keep = g === root || (g.pairs >= 2 && !others));   // 한 번은 우연히 겹칠 수 있어 두 번 이상일 때만 라이더로 본다
+    const multi = T.some(c => c && c.riders >= 2);
+    const one = g => { for(let i = g.a; i <= g.b; i++) if(T[i] && T[i].riders === 1) return true; return false; };
+    const solo = !!root && !multi && one(root);
+    segs.forEach(g => g.keep = root ? (g === root || (g.pairs >= 2 && solo && one(g))) : g.pairs >= 2);   // 한 번은 우연히 겹칠 수 있어 두 번 이상일 때만 라이더로 본다
     for(let again2 = true; again2; ){
       again2 = false;
       for(const g of segs) if(!g.keep) for(const k of segs) if(k.keep){
@@ -94,12 +109,12 @@ export function fillGaps(T){
   return T;
 }
 // 장면마다 '몇 번째 추적 대상'인지 번호를 붙인다. 못 찾은 장면은 -1. 번호가 다른 장면끼리는 섞거나 잇지 않는다.
-// 바로 앞 장면과 이어지면(몸 크기의 1.2배 안, 또는 속도로 설명되는 자리) 같은 번호, 아니면 새 번호.
+// 바로 앞 장면과 같은 사람(sameRider: 자리·크기·속도)일 때만 같은 번호, 아니면 새 번호. 구간 나누기(buildSegs)와 같은 기준을 쓴다.
 export function trackIds(T){
   const tid = new Array(T.length).fill(-1); let id = -1;
   for(let i = 0; i < T.length; i++){
     if(!T[i]) continue;
-    if(!(T[i-1] && (stepOk(boxOf(T[i-1]), boxOf(T[i])) || sameRider(T, i - 1, i)))) id++;
+    if(!(T[i-1] && sameRider(T, i - 1, i))) id++;
     tid[i] = id;
   }
   return tid;

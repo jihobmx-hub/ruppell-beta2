@@ -413,3 +413,5 @@ fieldset .tabs{margin-top:0}
 /* 신청서 미리보기 안내 */
 .prev{margin:0 0 8px}
 .prev button{background:none;border:0;padding:0;margin-left:6px;font:inherit;font-weight:700;color:inherit;text-decoration:underline;cursor:pointer}
+.ap input[readonly],.ap textarea[readonly]{opacity:.65;cursor:default}
+.check small{display:block;opacity:.7;font-weight:400}

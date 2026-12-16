@@ -1,7 +1,8 @@
 // RUPPELL VIDEO SYSTEM. 구조와 고칠 때 주의할 점은 저장소의 CLAUDE.md · ARCHITECTURE.md 를 먼저 읽는다.
-import { SAVE_Q, SAVE_MAX_MB, settle } from './save-plan.js';
+import { SAVE_Q, SAVE_MAX_MB, settle, timeOff } from './save-plan.js';
+import { watchFrames, closeV, seekShown as seekShown0, seekSave } from './save-seek.js';
 import { DKEYS, angd, mixD } from './fix-math.js';
-import { CORE, KEY, coreBox, agree, lerpLm, buildSegs, chooseSegs, fillGaps, trackIds, smoothOut, joined, countRiders } from './track-math.js';
+import { CORE, KEY, coreBox, agree, lerpLm, buildSegs, chooseSegs, fillGaps, trackIds, smoothOut, joined, countRiders, boxOf, sameBox, keysOnTrack } from './track-math.js';
 const $ = id => document.getElementById(id);
 const video = $('vid'), pic = $('pic'), cv = $('cv');
 let ctx = cv.getContext('2d');   // 선을 그리는 곳. 고스트 영상 저장 때만 잠깐 저장용 캔버스로 바꿔 끼운다
@@ -284,7 +285,7 @@ function load(file){
   if(!file) return;
   if(!/^(video|image)\//.test(file.type) && !/\.(mp4|mov|m4v|webm|jpe?g|png|webp|heic)$/i.test(file.name || '')){ msg('영상이나 사진 파일만 넣을 수 있습니다. mp4 또는 mov 영상을 넣어 주세요.'); return; }
   if(saving) saveStop = true;                              // 저장하는 중에 다른 파일을 넣으면 저장을 그만둔다
-  window.__lerrShort = ''; window.__lerr = ''; $('saveT').textContent = SAVE_TEXT; dropSrc();   // 앞 영상의 오류 문구·저장 안내·원본 정보는 지운다
+  window.__lerrShort = ''; window.__lerr = ''; $('saveT').textContent = SAVE_TEXT; dropSrc(); videoN++; resetSaveDiag(); if($('saveDT')) $('saveDT').hidden = true;   // 앞 영상의 오류 문구·저장 안내·원본 정보는 지운다
   startEngine();   // 분석 도구는 여기서 처음 받는다(이미 받았으면 아무 일도 하지 않는다)
   if(file.type.startsWith('image/')) return loadImage(URL.createObjectURL(file), true);
   img = null; if(imgUrl){ URL.revokeObjectURL(imgUrl); imgUrl = null; }
@@ -732,7 +733,14 @@ const awake = { on: false, lock: null };
 async function keepAwake(on){
   awake.on = on;
   try{
-    if(on){ if(!awake.lock && navigator.wakeLock && !document.hidden){ awake.lock = await navigator.wakeLock.request('screen'); awake.lock.addEventListener('release', () => { awake.lock = null; }); } }
+    if(on){
+      if(!awake.lock && !awake.asking && navigator.wakeLock && !document.hidden){
+        awake.asking = true; let l = null;
+        try{ l = await navigator.wakeLock.request('screen'); }finally{ awake.asking = false; }
+        if(!awake.on){ try{ await l.release(); }catch(e){} return; }      // 승인을 기다리는 사이에 그만뒀다: 켜 두지 않는다
+        awake.lock = l; l.addEventListener('release', () => { if(awake.lock === l) awake.lock = null; });
+      }
+    }
     else if(awake.lock){ const l = awake.lock; awake.lock = null; await l.release(); }
   }catch(e){ awake.lock = null; }
 }
@@ -740,15 +748,18 @@ async function prepass(){
   const my = ++preRun; pre = null;
   await window.__wait(); if(my !== preRun) return;
   hold = true; busy = true; deep = force = true; video.pause(); stopSmooth(); $('play').textContent = '분석 건너뛰기'; keepAwake(true);
-  const A = tA, t0 = performance.now(), n = Math.max(1, Math.floor((T1() - A) / PSTEP)), F = new Array(n).fill(null), B = new Array(n).fill(null);
-  let riders2 = 0;   // 자전거 탄 사람이 둘 이상 보인 장면 수
+  // 칸 수는 올림: 구간 끝의 1/30초가 안 되는 자투리도 한 칸으로 분석한다(내림하면 저장할 때 구간 끝이 최대 1/30초 잘린다)
+  const A = tA, Bend = T1(), t0 = performance.now(), n = Math.max(1, Math.ceil((Bend - A) / PSTEP - 1e-6)), F = new Array(n).fill(null), B = new Array(n).fill(null);
+  const endT = Math.max(A, (isFinite(video.duration) ? video.duration : Bend) - 0.001);   // 영상 끝을 넘겨 넘기지 않는다
+  const multiAt = new Set(), seenAt = new Map();   // 자전거 탄 사람이 둘 이상 보인 장면 번호들(같은 장면을 거꾸로 다시 봐도 한 번으로 센다), 장면마다 사람 찾기로 본 사람 수
   const say = k => { msg('영상을 먼저 분석하고 있습니다. ' + Math.round(k*100) + '% · 끝나면 선이 끊기지 않고 재생됩니다.'); };
   const stepAt = async (i, vt) => {
-    await seekTo(A + (i + 0.5)*PSTEP); if(my !== preRun) throw new Error('cancel');
+    await seekTo(Math.min(A + (i + 0.5)*PSTEP, endT)); if(my !== preRun) throw new Error('cancel');
     await analyze1({ bmp: video, t: vt }); if(my !== preRun) throw new Error('cancel');
     render(); tick();
     const d = window.__dbg || {};
-    if(d.det && ridersSeen >= 2) riders2++;
+    if(d.det){ if(ridersSeen >= 2) multiAt.add(i); seenAt.set(i, Math.max(seenAt.get(i) || 0, ridersSeen)); }
+    // riders: 0 = 이 장면에서는 사람 찾기를 돌리지 않았다(모름), 1 = 돌려서 한 명만 봤다, 2 이상 = 둘 이상 봤다
     return last && last.lm ? { lm: last.raw, gv: gazeVec(last.raw), pair: !!(d.person && d.bike), det: !!d.det, riders: d.det ? ridersSeen : 0 } : null;
   };
   try{
@@ -781,8 +792,10 @@ async function prepass(){
       say(0.85 + 0.15*(++done)/gaps); i = Math.max(j, 0);
     }
     const T = F.map((f, i) => f || B[i]);
-    if(riders2 >= 2){ const c = T.find(Boolean); if(c) c.riders = 2; }   // 선이 안 잡힌 장면에서 봤어도 '둘 이상 보인 영상'으로 친다(한 번은 잘못 본 것일 수 있어 두 번 이상일 때)
-    else T.forEach(c => { if(c) c.riders = 0; });
+    const riders2 = multiAt.size;
+    T.forEach((c, i) => { if(c) c.riders = seenAt.get(i) || 0; });
+    if(riders2 >= 2){ const c = T.find(Boolean); if(c) c.riders = Math.max(2, c.riders); }   // 선이 안 잡힌 장면에서 봤어도 '둘 이상 보인 영상'으로 친다
+    else T.forEach(c => { if(c && c.riders >= 2) c.riders = 0; });                        // 한 장면에서만 둘로 보였으면 잘못 본 것일 수 있다 → '모름'으로 둔다(한 명이라고도, 둘이라고도 하지 않는다)
     window.__raw = T.slice();
     // 자전거 없이 잡힌 사람(그림자·구경꾼) 걸러 내기: 이어진 구간마다 '사람+자전거'로 잡힌 적이 있는지 본다.
     // 영상 어딘가에 자전거 탄 사람이 분명히 있을 때만, 자전거가 한 번도 없었고 그 라이더 구간과 이어지지도 않는 구간을 버린다.
@@ -795,7 +808,7 @@ async function prepass(){
     fillGaps(T);                                   // 짧게 놓친 곳 잇기(track-math.js)
     const tid = trackIds(T), out = smoothOut(T, tid);   // 떨림 줄이기. 다른 사람끼리는 섞지 않는다
     if(my !== preRun) return;
-    pre = { T: out, n, a: A, tid }; window.__tid = tid.join(',');
+    pre = { T: out, n, a: A, b: Math.max(Bend, A + PSTEP*0.5), tid }; window.__tid = tid.join(',');
     window.__pre = { n, ok: out.filter(Boolean).length, fwd: F.filter(Boolean).length, back: B.filter(Boolean).length, fill: T.filter(c => c && c.fill).length, sec: +((performance.now() - t0)/1000).toFixed(1), line: out.map(c => c ? '#' : '.').join(''), sc: T.map(c => !c ? '.' : c.fill ? 'f' : String(Math.min(9, Math.floor((c.lm.score || 0)*10)))).join('') };
   }catch(e){ hint = null; if(my !== preRun) return; console.error(e); window.__aerr = String(e); pre = null; }
   hint = null; if(!saving) keepAwake(false);
@@ -859,6 +872,12 @@ async function pump(){
   if(again){ again = false; if(img || video.paused) analyze(); }
 }
 const lerpP = (p, q, a) => ({ ...p, x: p.x + (q.x - p.x)*a, y: p.y + (q.y - p.y)*a });
+// 재생하면서 분석한 두 결과가 같은 사람인가. 미리 분석과 같은 판정(track-math.js 의 sameBox)을 쓴다. 속도는 바로 앞·뒤 결과로 잰다(없으면 0).
+function liveSame(a, b){
+  const gap = Math.max(1, (b.tv - a.tv)/PSTEP), A = boxOf(a), B = boxOf(b), ia = results.indexOf(a), ib = results.indexOf(b);
+  const vel = (p, q) => { if(!(p && q && p.lm && q.lm)) return { x: 0, y: 0 }; const g = (q.tv - p.tv)/PSTEP, P = boxOf(p), Q = boxOf(q); return g > 0 && g < 3 ? { x: (Q.x - P.x)/g, y: (Q.y - P.y)/g } : { x: 0, y: 0 }; };
+  return sameBox(A, B, gap, vel(results[ia - 1], a), vel(b, results[ib + 1]));
+}
 function resultAt(td){
   let a = null, b = null;
   for(const r of results){ if(r.tv <= td) a = r; else { b = r; break; } }
@@ -867,13 +886,12 @@ function resultAt(td){
   if(!a.lm || (b && !b.lm)){
     let a2 = null, b2 = null;
     for(const r of results){ if(!r.lm) continue; if(r.tv <= td) a2 = r; else { b2 = r; break; } }
-    if(a2 && b2 && b2.tv - a2.tv <= 0.3){ a = a2; b = b2; }
+    if(a2 && b2 && b2.tv - a2.tv <= 0.3 && liveSame(a2, b2)){ a = a2; b = b2; }      // 0.3초 안이라도 같은 사람일 때만 잇는다
   }
   // 앞뒤 장면 어디에서도 못 찾고 한 장면에서만 잡힌 선은 그리지 않는다 (구경꾼 등에 한 번 번쩍이는 선을 막는다)
   if(a.lm && (!b || !b.lm)){ const i = results.indexOf(a), p = results[i-1]; if(!(p && p.lm) && !(b && b.lm)) return { ...a, lm: null, gaze: null }; }
   if(!b || !a.lm || !b.lm || b.tv - a.tv > 0.4) return (td - a.tv < fdur*1.5) ? a : { ...a, lm: null, gaze: null };
-  { const p = coreBox(a.lm), q = coreBox(b.lm), R = Math.min(p.ext, q.ext)/0.8, big = Math.max(p.ext, q.ext)/Math.min(p.ext, q.ext);   // 자리나 크기가 확 다르면 다른 사람이다 → 사이를 잇지 않는다
-    if(Math.hypot(q.x - p.x, q.y - p.y) > 1.2*R*Math.max(1, (b.tv - a.tv)/PSTEP) || big > 1.6) return (td - a.tv < fdur*1.5) ? a : { ...a, lm: null, gaze: null }; }
+  if(!liveSame(a, b)) return (td - a.tv < fdur*1.5) ? a : { ...a, lm: null, gaze: null };   // 자리·크기가 다르면 다른 사람이다 → 사이를 잇지 않는다
   const k = (td - a.tv)/(b.tv - a.tv), out = { ...a, lm: a.lm.map((p, i) => lerpP(p, b.lm[i], k)) };
   if(a.gaze && b.gaze){ const x = a.gaze.x + (b.gaze.x - a.gaze.x)*k, y = a.gaze.y + (b.gaze.y - a.gaze.y)*k, d = Math.hypot(x, y) || 1; out.gaze = { x: x/d, y: y/d }; }
   return out;
@@ -1101,7 +1119,7 @@ function deriveD(lm, J){
 function dAt(i){
   let out = null;
   for(const g of fix.ranges){
-    const ks = Object.keys(g.keys).map(Number).sort((a, b) => a - b); if(!ks.length) continue;
+    const ks = keysOnTrack(Object.keys(g.keys).map(Number).sort((a, b) => a - b), pre && pre.tid, i); if(!ks.length) continue;   // 다른 추적 대상(다른 선수)에서 고친 것은 이 장면에 쓰지 않는다
     const e = g.e == null ? 1e9 : g.e; if(i <= g.s - RAMP || i >= e + RAMP) continue;
     let w = i < g.s ? (i - (g.s - RAMP))/RAMP : i > e ? ((e + RAMP) - i)/RAMP : 1; w = w*w*(3 - 2*w);
     let a = ks[0], b = ks[ks.length - 1];
@@ -1181,10 +1199,10 @@ function setKey(i, D){
   g.keys[i] = D; fixUI();
 }
 $('fixEnd').onclick = () => {
-  const g = fix.ranges.find(g => g.e == null); if(!g || !pre) return;
+  const g = fix.ranges.find(g => g.e == null); if(!g || !pre || saving) return;
   pushUndo(); g.e = Math.max(idxAt(video.currentTime), ...Object.keys(g.keys).map(Number)); fixUI(); render();
 };
-$('fixClear').onclick = () => { if(fix.ranges.length) pushUndo(); resetFix(true); render(); };
+$('fixClear').onclick = () => { if(saving) return; if(fix.ranges.length) pushUndo(); resetFix(true); render(); };
 document.addEventListener('keydown', e => {
   if(!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (e.key || '').toLowerCase() !== 'z' && e.code !== 'KeyZ') return;
   const t = e.target; if(t && (t.isContentEditable || t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' && /^(text|search|number|email|url|password)$/i.test(t.type))) return;
@@ -1323,9 +1341,11 @@ function drawOverlay(W, last){
 // 화면에 켜 둔 표시(몸 뼈대·시선·고스트)를 그대로 따른다. 영상은 이 기기 안에서만 만들어진다. 소리는 넣지 않는다(느린 재생용이라).
 const MB_URL = 'https://cdn.jsdelivr.net/npm/mediabunny@1.66.7/+esm';
 const SAVE_TEXT = $('saveT').textContent;
-let saving = false, saveStop = false, mbMod = null, srcInfo = null;
+let saving = false, saveStop = false, mbMod = null, srcInfo = null, videoN = 0;   // videoN: 지금까지 넣은 영상 수(진단 정보에서 '지금 영상'과 '앞 영상의 작업'을 가린다)
 // 앞 영상의 원본 정보를 버린다. 파일을 읽으려고 열어 둔 것(Input)도 닫아 메모리를 돌려준다.
-function dropSrc(){ const i = srcInfo; srcInfo = null; if(i && i.input){ try{ i.input.dispose(); }catch(e){} i.input = i.track = null; } }
+// 저장이 그 파일을 쓰고 있는 중이면(busy) 지금 닫지 않고 표시만 해 둔다 → 저장이 멈춘 뒤 freeSrc 가 닫는다(닫힌 것을 다시 쓰는 일이 없게).
+function freeSrc(i){ if(i && i.input && !i.busy){ try{ i.input.dispose(); }catch(e){} i.input = i.track = null; } }
+function dropSrc(){ const i = srcInfo; srcInfo = null; if(i){ i.dead = true; freeSrc(i); } }
 const loadMB = async () => { try{ return mbMod || (mbMod = await import(MB_URL)); }catch(e){ mbMod = null; throw new Error('nolib'); } };
 
 // 넣은 영상 파일을 읽어 원본의 크기·fps·장면 시각을 알아낸다(파일 안의 표만 읽는다. 장면을 풀지는 않는다).
@@ -1362,34 +1382,36 @@ async function readSource1(file){
     }catch(e){ info.why = String(e && e.message || e); console.warn('원본 정보를 읽지 못했습니다(예전 방식으로 저장합니다).', e); }
     if(info.times && info.times.length > 4 && !info.trust && file === curFile) info.offsetSec = await calibrate(info);
   }
-  if(file !== curFile){ if(info.input){ try{ info.input.dispose(); }catch(e){} info.input = info.track = null; } return info; }   // 읽는 사이에 다른 영상으로 바뀌었다: 열어 둔 것을 닫는다
+  if(file !== curFile){ info.dead = true; freeSrc(info); return info; }   // 읽는 사이에 다른 영상으로 바뀌었다: 열어 둔 것을 닫는다
   window.__srcInfo = { w: info.w, h: info.h, fps: info.fps, frames: info.times ? info.times.length : null, first: info.first ?? null, trust: info.trust, offsetSec: info.offsetSec ?? null, hdr: info.hdr, canDecode: info.canDecode, why: info.why };
   return srcInfo = info;
 }
 // 저장하면 어떻게 나올지 미리 계산한다(크기·fps·길이·용량). 계산은 save-plan.js 에 있다.
 // 저장 전 안내(saveInfo)와 실제 저장(saveGhost)이 똑같이 settle() 을 쓴다. 한쪽만 다르게 계산하지 않는다.
 const saveEnv = () => ({ handheld: matchMedia('(pointer:coarse)').matches, roomy: (navigator.deviceMemory || 8) >= 8, forced: new URLSearchParams(location.search).get('save') });   // forced 는 시험용: ?save=seek | ?save=direct
-const saveSpan = () => ({ a: pre.a, n: pre.n, step: PSTEP });
+const saveSpan = () => ({ a: pre.a, n: pre.n, step: PSTEP, b: pre.b, fromStart: pre.a <= 0.001, toEnd: isFinite(video.duration) && pre.b >= video.duration - 0.001 });   // b: 정한 구간의 끝(초). 분석 칸(1/30초)에 맞춰 잘라 내지 않는다
 // 시험용 ?save=grid : 시각표를 못 쓰는 기기처럼(고른 간격으로 넘기기) 저장해 본다
 const srcFor = (info, env) => env.forced === 'grid' ? { ...info, trust: false, offsetSec: null, offset: true } : info;
 const canEnc = MB => async p => { try{ return await MB.canEncodeVideo('avc', { width: p.W, height: p.H, bitrate: p.bitrate }); }catch(e){ return false; } };
 const fitText = (fit, tail) => fit ? '이 기기는 ' + fit.from.join('×') + ' 저장을 지원하지 않아 ' + fit.to.join('×') + ' 로 ' + tail : '';
 const fpsText = f => (Math.abs(f - Math.round(f)) < 0.05 ? Math.round(f) : f.toFixed(1)) + 'fps';
+let infoRun = 0;   // 저장 전 안내 계산의 번호. 화질·속도를 빠르게 바꾸면 계산이 겹치는데, 가장 나중에 시작한 계산만 화면을 바꾼다
 async function saveInfo(){
   const el = $('saveI'); if(!el || saving || !pre || img || !hasVideo()) return;
-  const P = pre, info = await readSource(); if(pre !== P || saving) return;
+  const my = ++infoRun, P = pre, info = await readSource(); if(my !== infoRun || pre !== P || saving || info.dead) return;
   const qKey = $('saveQ').value, sp = parseFloat($('saveSp').value) || 0.5, env = saveEnv();
   let S;
   try{ S = await settle(srcFor(info, env), saveSpan(), qKey, sp, env, info.MB && 'VideoEncoder' in window ? { can: canEnc(info.MB) } : {}); }
   catch(e){ S = await settle(srcFor(info, env), saveSpan(), qKey, sp, env); }      // 인코더를 못 쓰는 기기: 크기를 낮추지 않은 계획만 보여 준다(저장을 누르면 안내가 나온다)
-  if(pre !== P || saving) return;
+  if(my !== infoRun || pre !== P || saving || info.dead) return;
   const p = S.plan;
-  let t = '원본 ' + p.sw + '×' + p.sh + ' · ' + fpsText(p.srcFps) + ' → 저장 ' + p.W + '×' + p.H + ' · ' + fpsText(p.fps) + ' · ' + p.seconds.toFixed(1) + '초 · 약 ' + (p.mb < 10 ? p.mb.toFixed(1) : Math.round(p.mb)) + 'MB';
+  // 원본 fps 를 모르면(파일 정보를 못 읽음) 30fps 라고 적지 않는다. 1/30초 간격으로 넘겨 저장한다는 것만 알린다.
+  let t = '원본 ' + p.sw + '×' + p.sh + ' · ' + (p.fpsKnown ? fpsText(p.srcFps) : 'fps 확인 못 함') + ' → 저장 ' + p.W + '×' + p.H + ' · ' + (p.fpsKnown ? '' : '약 ') + fpsText(p.fps) + ' · ' + p.seconds.toFixed(1) + '초 · 약 ' + (p.mb < 10 ? p.mb.toFixed(1) : Math.round(p.mb)) + 'MB';
   if(S.fit) t += ' · ' + fitText(S.fit, '저장합니다.');
   if(p.smaller) t += ' (원본보다 낮춰 저장합니다. 화질을 올리면 원본에 가깝게 저장합니다.)';
   if(Math.min(p.sw, p.sh) < 700) t += ' · 넣은 영상 자체가 작습니다. 메신저로 받은 영상은 화질이 줄어 있을 수 있으니, 촬영한 원본을 넣으면 더 선명합니다.';
   if(S.tooBig) t += ' · 파일이 너무 커서 저장할 수 없습니다. 구간을 줄이거나 화질을 낮춰 주세요.';
-  el.textContent = t; window.__savePlan = { W: p.W, H: p.H, fps: +p.fps.toFixed(2), seconds: +p.seconds.toFixed(2), mb: +p.mb.toFixed(1), real: p.real, shots: p.shots, srcFps: +p.srcFps.toFixed(2), sw: p.sw, sh: p.sh, bitrate: p.bitrate, direct: S.direct, why: S.why, grid: p.grid, sp, q: qKey };
+  el.textContent = t; window.__savePlan = { W: p.W, H: p.H, fps: +p.fps.toFixed(2), seconds: +p.seconds.toFixed(2), mb: +p.mb.toFixed(1), real: p.real, shots: p.shots, srcCount: p.srcCount, srcFps: +p.srcFps.toFixed(2), fpsKnown: p.fpsKnown, sw: p.sw, sh: p.sh, bitrate: p.bitrate, direct: S.direct, why: S.why, grid: p.grid, off: p.off, a: p.a, b: p.b, sp, q: qKey };
 }
 let saveInfoFor = null, saveUrl = null;
 function saveUI(){
@@ -1398,35 +1420,16 @@ function saveUI(){
   $('saveGo').textContent = saving ? '저장 취소' : '영상 저장';
   $('saveSp').disabled = $('saveQ').disabled = saving;
   document.body.classList.toggle('saving', saving);   // 저장하는 동안에는 선·고스트를 바꾸지 못하게 한다(파일 중간부터 달라지지 않게)
+  document.querySelectorAll('#wrap,#ctl,.side .card:not(.savec),#retrim,#other').forEach(e => { e.inert = saving; });   // 손가락·마우스뿐 아니라 키보드(Tab·Space)로도 못 바꾸게 한다
   if(c.hidden){ saveInfoFor = null; return; }
   const key = pre; if(saveInfoFor !== key){ saveInfoFor = key; saveInfo().catch(e => console.warn(e)); }
 }
-// 저장용 영상 요소에 올라오는 장면의 시각(mediaTime)을 계속 적어 둔다. 요소를 닫으면(__off) 뒤늦게 오는 알림은 버린다.
-function watchFrames(v){
-  if(!v.requestVideoFrameCallback) return;
-  v.__mt = null; v.__n = 0;
-  const f = (now, m) => { if(v.__off) return; v.__mt = m.mediaTime; v.__n++; if(v.__wake){ const w = v.__wake; v.__wake = null; w(); } v.requestVideoFrameCallback(f); };
-  v.requestVideoFrameCallback(f);
-}
-const closeV = v => { if(!v) return; v.__off = true; if(v.__wake){ v.__wake(); v.__wake = null; } v.removeAttribute('src'); v.load(); };
-// 장면을 넘기고, 원하는 장면이 실제로 올라올 때까지 기다린다. 넘기기가 끝났다는 신호(seeked)만 믿으면 앞 장면이 그대로 찍히는 일이 있다.
-//   ok(mt): 올라온 장면의 시각이 원하는 장면이 맞는가. 주면 맞는 장면이 올라올 때까지(길어야 0.4초) 기다리고, 맞았는지를 돌려준다.
-//   안 주면 새 장면 알림을 길어야 0.12초 기다린다(같은 장면이면 알림이 오지 않는다). 알림 기능이 없는 브라우저는 0.03초만 쉰다.
-// 돌려주는 값: { mt: 올라온 장면의 시각(모르면 null), ok: 맞았는가(확인할 수 없으면 null) }
-const seekShown = async (v, t, ok, wait) => {
-  if(v.__n === undefined){ await waitSeek(v, t); await sleep(30); return { mt: null, ok: null }; }
-  const n0 = v.__n;
-  await waitSeek(v, t);
-  const good = () => v.__mt !== null && ok(v.__mt), end = performance.now() + (wait || (ok ? 400 : 120));
-  while(!v.__off && !(ok ? good() : v.__n > n0)){
-    const left = end - performance.now(); if(left <= 0) break;
-    await Promise.race([new Promise(r => { v.__wake = r; }), sleep(left)]);
-  }
-  v.__wake = null;
-  return { mt: v.__mt, ok: ok ? good() : null };
-};
-// 화면(영상 요소)의 시각과 파일 시각표의 차이를 실제로 잰다: 맨 앞 장면이 화면에서 몇 초로 나오는지 보고, 두 군데를 더 넘겨 맞는지 확인한다.
-// 잴 수 없거나(알림 기능이 없는 브라우저) 맞지 않으면 null → 시각표를 쓰지 않고 고른 간격으로 넘긴다.
+// 장면 넘기기·확인은 save-seek.js 에 있다(가짜 영상 요소로 따로 검사한다). 여기서는 이 화면의 시계와 넘기기 함수를 이어 준다.
+const seekIO = { waitSeek: (v, t) => waitSeek(v, t), sleep, now: () => performance.now() };
+const seekShown = (v, t, ok, wait) => seekShown0(v, t, ok, wait, seekIO);
+// 화면(영상 요소)의 시각과 파일 시각표의 차이를 실제로 잰다: 맨 앞 장면이 화면에서 몇 초로 나오는지 보고, 앞·중간·끝 다섯 군데를 더 넘겨 맞는지 확인한다.
+// 잴 수 없거나(알림 기능이 없는 브라우저) 한 군데라도 맞지 않으면 null → 시각표를 쓰지 않고 고른 간격으로 넘긴다.
+// 여기서 맞았더라도 실제 저장 때는 장면마다 다시 확인한다(seekSave). 그때 어긋나면 그 저장은 버리고 고른 간격으로 다시 만든다.
 async function calibrate(info){
   if(!HAS_VFC) return null;
   const T = info.times; let v = null;
@@ -1434,9 +1437,11 @@ async function calibrate(info){
     v = await openV2();
     const r0 = await seekShown(v, 0, () => true); if(r0.mt === null) return null;
     const off = r0.mt - T[0][0]; if(Math.abs(off) > 1) return null;
-    for(const at of [0.35, 0.7]){
-      const x = T[Math.floor((T.length - 1)*at)], r = await seekShown(v, x[0] + off + x[1]/2, mt => Math.abs(mt - off - x[0]) < 0.0006);
-      if(!r.ok) return null;
+    for(const j of [...new Set([1, Math.floor((T.length - 1)*0.25), Math.floor((T.length - 1)*0.5), Math.floor((T.length - 1)*0.75), T.length - 2])]){
+      const x = T[j]; if(!x) continue;
+      let r = await seekShown(v, x[0] + off + x[1]/2, mt => Math.abs(mt - off - x[0]) < 0.0006);
+      if(!r.ok) r = await seekShown(v, x[0] + off + x[1]/2 + 0.0002, mt => Math.abs(mt - off - x[0]) < 0.0006, 1000);
+      if(!r.ok){ info.calFail = { at: +x[0].toFixed(4), got: r.mt, n0: r.n0, n1: r.n1, waited: r.waited }; return null; }
     }
     return off;
   }catch(e){ return null; }finally{ closeV(v); }
@@ -1457,12 +1462,12 @@ async function openV2(){
 // 바로 풀기가 화면과 같은 그림·같은 시각을 주는지 세 군데에서 확인한다. 색·방향이 다르거나 한 장면씩 밀려 있으면 예전 방식으로 저장한다.
 // 먼저 화면(영상 요소) 쪽 그림 세 장을 작게 떠 두고 영상 요소를 닫은 뒤, 디코더 하나로 앞에서부터 한 번만 훑으며 견준다(4K 에서 메모리와 시간을 아낀다).
 async function directOk(info, plan, v2){
-  const MB = info.MB, L = plan.list, S = 48, T = Math.round(48*plan.H/plan.W), off = typeof info.offsetSec === 'number' ? info.offsetSec : 0;   // off: 화면 시각 - 파일 시각(재서 알아낸 값)
+  const MB = info.MB, L = plan.list, S = 48, T = Math.round(48*plan.H/plan.W);   // 화면 쪽은 화면 시각(ts)으로 넘기고, 디코더 쪽은 파일 시각(t)으로 찾는다
   const c = document.createElement('canvas'); c.width = S; c.height = T; const cx = c.getContext('2d', { willReadFrequently: true });
   const spots = [];
   for(const at of [0.25, 0.5, 0.75]){
     const m = Math.floor((L.length - 1)*at); if(m < 1 || m > L.length - 2 || spots.some(x => x.m >= m - 2)) continue;
-    await seekShown(v2, L[m].t + off + L[m].d/2);
+    await seekShown(v2, L[m].ts + L[m].d/2);
     cx.drawImage(v2, 0, 0, S, T); spots.push({ m, ref: lumaOf(cx, S, T), dif: [] });
   }
   closeV(v2);                                           // 화면 쪽 디코더를 먼저 놓아 준다
@@ -1484,28 +1489,38 @@ async function directOk(info, plan, v2){
   }
   return '';
 }
+// 저장 작업의 기록(진단 정보용). 저장을 시작할 때 새로 만들고, 영상을 바꾸면 지운다 → 앞 작업·앞 영상의 결과가 지금 것처럼 보이지 않는다.
+let saveJob = null, saveJobN = 0;
+const safeErr = e => String(e && e.message || e || '').replace(/blob:\S+/g, 'blob:…').replace(/[A-Za-z]:\\\S+|\/(?:Users|home|var|private)\/\S+/g, '…').slice(0, 160);
+function resetSaveDiag(){ saveJob = null; window.__saved = null; window.__saveFail = null; window.__savePlan = null; window.__job = null; infoRun++; }
 async function saveGhost(){
   if(saving || !pre || img || !hasVideo()) return;
   saving = true; saveStop = false; saveUI(); video.pause(); keepAwake(true);
   if(saveUrl){ URL.revokeObjectURL(saveUrl); saveUrl = null; }   // 앞에 저장한 파일을 메모리에서 놓아 준다(저장을 되풀이해도 쌓이지 않게)
   stopSmooth();                                                  // 매끄러운 재생이 들고 있던 장면(최대 24장)도 놓아 준다
-  const P = pre, t0 = performance.now(), say = t => $('saveT').textContent = t;
-  let out = null, v2 = null, oc = null, note = '';
+  const P = pre, t0 = performance.now(), say = t => { if(saveJob === job) $('saveT').textContent = t; };   // 영상을 바꾼 뒤에는 앞 저장이 새 화면의 글을 바꾸지 못한다
+  const job = saveJob = { id: ++saveJobN, video: videoN, state: 'run', sp: null, q: null, tries: [], error: '', sec: 0 };
+  window.__saved = null; window.__saveFail = null; window.__serr = null; window.__job = job;      // 새 저장을 시작하면 앞 저장의 결과는 지운다
+  let out = null, v2 = null, oc = null, note = '', info = null;
   window.__saveLog = [];
-  const check = () => { if(saveStop) throw new Error('stop'); if(pre !== P) throw new Error('저장하는 중에 영상이나 분석이 바뀌었습니다. 다시 해 주세요.'); };
+  const check = () => { if(saveStop) throw new Error('stop'); if(pre !== P || saveJob !== job) throw new Error('저장하는 중에 영상이나 분석이 바뀌었습니다. 다시 해 주세요.'); };
   try{
     if(!('VideoEncoder' in window)) throw new Error('noenc');
     say('저장 도구를 불러오는 중입니다.');
-    const MB = await loadMB(), info = await readSource(); check();
-    const env = saveEnv(), qKey = $('saveQ').value, sp = parseFloat($('saveSp').value) || 0.5;
+    const MB = await loadMB(); check();
+    info = await readSource(); if(info.dead) throw new Error('stop'); info.busy = (info.busy || 0) + 1; check();
+    const env = saveEnv(), qKey = job.q = $('saveQ').value, sp = job.sp = parseFloat($('saveSp').value) || 0.5;
     const checkDirect = async plan => { let v = null; try{ v = await openV2(); return await directOk(info, plan, v); }catch(e){ return String(e && e.message || e); }finally{ closeV(v); } };
     let done = null;
     for(let attempt = 0; !done; attempt++){
       // ① 경로·장면 목록·크기·비트레이트·예상 용량을 먼저 확정한다. 인코더는 그 뒤에, 확정된 값으로만 만든다.
       const S = await settle(srcFor(info, env), saveSpan(), qKey, sp, env, { can: canEnc(MB), checkDirect }); check();
       const plan = S.plan, direct = S.direct, L = plan.list, W = plan.W, H = plan.H, s = W / acv.width;
+      const tr = { path: direct ? '바로 풀기' : plan.grid ? '넘기기(고른 간격)' : '넘기기(시각표)', why: S.why, src: plan.srcCount, planned: L.length, added: 0, verified: 0, failed: 0, dups: 0, retries: 0, maxWait: 0, verify: direct ? '시각 일치' : '', note: '', result: '진행 중', W, H, off: plan.off };
+      job.tries.push(tr);
       if(S.tooBig) throw new Error('파일이 너무 큽니다(약 ' + Math.round(plan.mb) + 'MB). 구간을 줄이거나 화질을 낮춰 주세요.');
-      if(S.fit) note = ' ' + fitText(S.fit, '저장했습니다.');
+      if(!L.length) throw new Error('정한 구간에 저장할 장면이 없습니다.');
+      note = S.fit ? ' ' + fitText(S.fit, '저장했습니다.') : '';
       if(S.changed) note += ' 이 영상은 장면 시각을 그대로 쓸 수 없어 ' + fpsText(plan.fps) + ' 로 저장했습니다.';
       oc = document.createElement('canvas'); oc.width = W; oc.height = H;
       const octx = oc.getContext('2d');
@@ -1513,18 +1528,26 @@ async function saveGhost(){
       out = new MB.Output({ format: new MB.Mp4OutputFormat(), target: new MB.BufferTarget() });
       const src = new MB.CanvasSource(oc, { codec: 'avc', bitrate: plan.bitrate, keyFrameInterval: 1 });
       out.addVideoTrack(src);
-      await out.start();
-      let k = 0, shot = 0, dups = 0, misses = 0, verify = 'none';
+      await out.start(); check();
+      let k = 0, lastOt = 0, lastOd = 0;
       window.__saveLog = [];
-      const put = async f => {   // 저장용 캔버스에 원본 장면이 그려진 상태에서: 선·고스트를 저장 크기로 새로 그리고 파일에 넣는다
-        const te = f.t + f.d/2, keep = ctx; ctx = octx;
+      // 저장용 캔버스에 원본 장면이 그려진 상태에서, 그 장면의 "화면 시각"에 맞는 선·고스트를 저장 크기로 그린다.
+      //   관절은 화면 시각으로 분석했다 → 파일 시각(f.t)이 아니라 화면 시각(f.ts, 넘기기에서 확인된 시각이 있으면 그 시각)으로 가져온다.
+      const overlay = (f, mt) => {
+        // 장면이 보이는 시간의 가운데. 고른 간격으로 넘길 때 f.d 는 넘기는 간격이라 원본 장면 길이보다 길 수 있다(120fps 를 1/60초씩) → 원본 장면 길이를 알면 그보다 길게 잡지 않는다.
+        const fd = info.fps > 0 ? Math.min(f.d, 1/info.fps) : f.d, shown = typeof mt === 'number' ? mt : f.ts;
+        const te = shown + fd/2, keep = ctx; ctx = octx;
         try{ ctx.setTransform(s,0,0,s,0,0); drawOverlay(acv.width, preAt(te)); drawGhost(te, false); }finally{ ctx = keep; }
-        for(let r = 0; r < f.rep; r++){ await src.add(f.ot + r*f.od/f.rep, f.od/f.rep); shot++; }
-        if(window.__saveLog.length < 5000) window.__saveLog.push([+f.t.toFixed(4), +f.ot.toFixed(4), f.rep]);
-        if(++k % 5 === 0) say('영상을 만드는 중입니다. ' + Math.round(k/L.length*100) + '% · 끝날 때까지 이 창을 닫지 마세요.');
+        if(window.__saveLog.length < 5000) window.__saveLog.push([+f.t.toFixed(4), +f.ot.toFixed(4), +te.toFixed(4), +shown.toFixed(4)]);
+      };
+      const add = async (ot, od) => { await src.add(ot, od); k++; lastOt = ot; lastOd = od; tr.added = k; if(k % 5 === 0) say('영상을 만드는 중입니다. ' + Math.round(k/L.length*100) + '% · 끝날 때까지 이 창을 닫지 마세요.'); };
+      const redo = async (why, msg) => {      // 이 시도는 버린다(파일을 만들지 않는다). 다른 방식이 남아 있으면 그쪽으로 다시 만든다
+        try{ await out.cancel(); }catch(_){} out = null; oc.width = oc.height = 0; oc = null; closeV(v2); v2 = null;
+        tr.result = '버림: ' + why; if(attempt >= 2) throw new Error(msg);
+        note = ''; say('다른 방식으로 다시 만드는 중입니다.');
       };
       if(direct){
-        // ② 바로 풀기: 원본 장면을 차례대로 풀어서 쓴다. 한 번에 한 장면만 들고 있다. 계획한 장면이 하나라도 안 나오면 실패로 본다.
+        // ② 바로 풀기: 원본 장면을 파일 시각으로 찾아 차례대로 풀어서 쓴다. 한 번에 한 장면만 들고 있다. 계획한 장면이 하나라도 안 나오면 실패로 본다.
         let i = 0;
         for await (const smp of new MB.VideoSampleSink(info.track).samples(L[0].t, L[L.length - 1].t + L[L.length - 1].d)){
           try{
@@ -1532,84 +1555,111 @@ async function saveGhost(){
             while(i < L.length && L[i].t < smp.timestamp - 0.0006) i++;        // 걸러 낸 장면은 건너뛴다(계획한 장면이 안 나온 것도 여기서 지나가므로 아래에서 수를 센다)
             if(i < L.length && Math.abs(L[i].t - smp.timestamp) <= 0.0006){
               octx.setTransform(1,0,0,1,0,0); octx.globalAlpha = 1; smp.draw(octx, 0, 0, W, H);
-              await put(L[i]); i++;
+              overlay(L[i]); await add(L[i].ot, L[i].od); tr.verified++; i++;
             }
           }finally{ smp.close(); }
           if(i >= L.length) break;
         }
+        check();
         if(k !== L.length){
           // 하나라도 빠졌으면 그 파일은 버리고, 넘기기로 처음부터 다시 만든다(다음 저장 전 안내도 넘기기 기준이 된다)
-          try{ await out.cancel(); }catch(_){} out = null; oc.width = oc.height = 0; oc = null;
-          if(attempt > 0) throw new Error('원본 장면을 다 꺼내지 못했습니다(' + k + '/' + L.length + ').');
-          info.directBad = '원본 장면을 다 꺼내지 못함(' + k + '/' + L.length + ')'; note = ''; say('다른 방식으로 다시 만드는 중입니다.');
+          tr.failed = L.length - k;
+          info.directBad = '원본 장면을 다 꺼내지 못함(' + k + '/' + L.length + ')';
+          await redo(info.directBad, '원본 장면을 다 꺼내지 못했습니다(' + k + '/' + L.length + ').');
           continue;
         }
       }else{
-        // ③ 영상 요소로 한 장면씩 넘기기. 넘긴 뒤 올라온 장면의 시각(mediaTime)이 원하는 장면인지 확인한다.
-        //    시각표를 쓰는 경우: 그 장면의 가운데 시각으로 넘기고, 올라온 장면이 바로 그 장면인지 본다.
-        //    고른 간격(grid): 그 시각에 떠 있어야 할 장면인지 보고, 앞에서 넣은 장면과 같은 장면이면 다시 넣지 않는다(앞 장면이 그만큼 오래 보인다).
-        v2 = await openV2();
-        const off = plan.seekOff || 0, sd = info.fps > 0 ? 1/info.fps : 0, can = v2.__n !== undefined;
-        let lastMt = null, seen = 0, ph = null; verify = can && (!plan.grid || sd) ? 'on' : 'none';
-        for(const f of L){
-          check();
-          const T = f.t + off + f.d/2 + (ph || 0);
-          const ok = verify !== 'on' ? null : plan.grid ? (mt => mt <= T + 0.001 && mt > T - sd - 0.001) : (mt => Math.abs(mt - off - f.t) <= Math.max(0.0006, f.d*0.5));
-          let r = await seekShown(v2, T, ok);
-          if(ok && !r.ok){ r = await seekShown(v2, T + 0.0002, ok, verify === 'on' && seen >= 6 ? 2000 : 0); if(!r.ok) misses++; }     // 한 번 더 넘겨 본다(기기가 바빠 늦게 올라오는 경우가 있어, 확인이 되는 브라우저에서는 2초까지 기다린다). 그래도 아니면 센다
-          if(ok && ++seen === 6 && misses >= 5){ verify = 'off'; }                            // 이 브라우저는 장면 시각을 정확히 알려 주지 않는다 → 확인 없이 계속한다(기록에 남긴다)
-          // 고른 간격: 첫 장면이 실제로 몇 초짜리 장면이었는지 보고, 그 뒤로는 장면의 가운데를 겨냥하도록 넘기는 시각을 맞춘다(경계에 걸려 같은 장면이 두 번 잡히는 일을 줄인다)
-          if(plan.grid && sd && ph === null) ph = r.mt !== null && r.ok !== false ? r.mt + sd/2 - T : 0;
-          if(plan.grid && can && r.mt !== null && r.mt === lastMt){ dups++; continue; }
-          lastMt = r.mt;
-          octx.setTransform(1,0,0,1,0,0); octx.globalAlpha = 1; octx.drawImage(v2, 0, 0, W, H);
-          await put(f);
-        }
+        // ③ 영상 요소로 한 장면씩 넘기기(save-seek.js 의 seekSave). 넘긴 뒤 올라온 장면의 시각(mediaTime)이 원하는 장면인지 확인하고, 확인된 장면만 넣는다.
+        //    화면이 가려져 있으면(다른 앱·탭) 브라우저가 장면 알림을 멈춘다 → 그동안은 실패로 세지 않고 기다린다.
+        v2 = await openV2(); check();
+        const seek = async (T, ok, wait) => {
+          for(;;){
+            while(document.hidden){ check(); await sleep(300); }
+            const r = await seekShown(v2, T, ok, wait);
+            if(ok && !r.ok && document.hidden) continue;
+            return r;
+          }
+        };
+        let st = null, bad = null;
+        try{
+          st = await seekSave(L, plan, { v: v2, sd: info.fps > 0 ? 1/info.fps : 0, seek, check, add,
+            draw: (f, mt) => { octx.setTransform(1,0,0,1,0,0); octx.globalAlpha = 1; octx.drawImage(v2, 0, 0, W, H); overlay(f, mt); } });
+        }catch(e){ if(e && e.code === 'verify'){ bad = e; st = e.detail; } else throw e; }
+        Object.assign(tr, { verified: st.verified, dups: st.dups, retries: st.retries, maxWait: st.maxWait, failed: st.fails.length, verify: ({ on: '시각 일치', weak: '느슨하게(원본 fps 모름)', none: '확인 불가(' + st.why + ')' })[st.verify], fails: st.fails.slice(0, 5) });
+        window.__seekLog = st.log;
         closeV(v2); v2 = null;
+        if(bad){
+          // 확인에 실패한 장면이 있으면 파일을 만들지 않는다. 시각표로 넘기던 중이면 이 브라우저에서는 시각표가 화면과 맞지 않는 것이므로 고른 간격으로 한 번 더 해 본다.
+          const f = st.fails[0] || {};
+          tr.note = '바란 시각 ' + f.want + '초, 올라온 시각 ' + (f.got === null ? '모름' : f.got + '초') + ', 알림 번호 ' + f.n0 + '→' + f.n1 + ', 기다린 시간 ' + f.waited + 'ms, 넘긴 횟수 ' + f.tries;
+          if(plan.grid){ tr.result = '실패: ' + bad.message; throw new Error('장면을 정확히 확인하지 못해 저장하지 않았습니다. ' + bad.message + ' 다른 앱을 닫고 다시 해 주세요. 계속 안 되면 아래 [저장 진단 정보 복사]로 내용을 보내 주세요.'); }
+          info.offset = true; info.seekBad = '시각표와 화면 시각이 맞지 않음';
+          await redo(bad.message, bad.message);
+          continue;
+        }
+        if(k !== L.length - st.dups) throw new Error('넣은 장면 수가 계획과 다릅니다(' + k + '/' + (L.length - st.dups) + ').');
       }
       say('파일로 묶는 중입니다.');
       await out.finalize();
-      check();                                              // 묶는 동안 [저장 취소]를 눌렀으면 내려받지 않는다
+      check();                                              // 묶는 동안 [저장 취소]를 눌렀거나 영상이 바뀌었으면 내려받지 않는다
       const blob = new Blob([out.target.buffer], { type: 'video/mp4' });
       out = null;                                           // 묶은 파일은 blob 하나만 들고 있게 한다
-      done = { blob, plan, direct, why: S.why, k, shot, dups, misses, verify, planned: L.length };
+      tr.result = '성공';
+      done = { blob, plan, direct, why: S.why, k, tr, end: lastOt + lastOd };
     }
-    const { blob, plan } = done, fps = done.shot/plan.seconds;
+    const { blob, plan, tr } = done, fps = done.k/plan.seconds;
     const url = URL.createObjectURL(blob), el = document.createElement('a'), d = new Date(), p2 = x => String(x).padStart(2, '0');
     el.href = url; el.download = 'ruppell-ghost-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '-' + p2(d.getHours()) + p2(d.getMinutes()) + '.mp4';
     document.body.appendChild(el); el.click(); el.remove();
     saveUrl = url; setTimeout(() => { if(saveUrl === url){ URL.revokeObjectURL(url); saveUrl = null; } }, 120000);   // 내려받기가 끝날 시간을 준 뒤 놓아 준다. 그 전에 다시 저장하면 그때 놓는다
-    if(done.misses) note += ' 장면 ' + done.misses + '개는 원하는 장면이 올라왔는지 확인하지 못했습니다.';
-    window.__saved = { bytes: blob.size, frames: done.shot, real: done.k, planned: done.planned, dups: done.dups, misses: done.misses, verify: done.verify, grid: plan.grid, seekOff: plan.seekOff, w: plan.W, h: plan.H, sp: plan.sp, q: plan.qKey, fps: +fps.toFixed(2), seconds: +plan.seconds.toFixed(2), bitrate: plan.bitrate, mbps: +(blob.size*8/plan.seconds/1e6).toFixed(2), direct: done.direct, how: done.why, sec: +((performance.now() - t0)/1000).toFixed(1), name: el.download };
+    if(tr.dups) note += ' 같은 장면 ' + tr.dups + '개는 한 번만 넣었습니다.';
+    job.state = 'ok'; job.sec = +((performance.now() - t0)/1000).toFixed(1);
+    job.out = { bytes: blob.size, w: plan.W, h: plan.H, fps: +fps.toFixed(2), seconds: +plan.seconds.toFixed(3), bitrate: plan.bitrate, mbps: +(blob.size*8/plan.seconds/1e6).toFixed(2) };
+    window.__saved = { job: job.id, bytes: blob.size, frames: done.k, real: done.k, planned: tr.planned, src: tr.src, verified: tr.verified, dups: tr.dups, misses: tr.failed, retries: tr.retries, maxWait: tr.maxWait, verify: tr.verify, path: tr.path, grid: plan.grid, off: plan.off, seekOff: plan.off, w: plan.W, h: plan.H, sp: plan.sp, q: plan.qKey, fps: +fps.toFixed(2), seconds: +plan.seconds.toFixed(3), end: +done.end.toFixed(3), bitrate: plan.bitrate, mbps: job.out.mbps, direct: done.direct, how: done.why, tries: job.tries.length, sec: job.sec, name: el.download };
     say('저장했습니다. ' + plan.W + '×' + plan.H + ' · ' + fpsText(fps) + ' · ' + plan.seconds.toFixed(1) + '초 · ' + (blob.size/1048576).toFixed(1) + 'MB.' + note + ' 내려받은 파일을 확인해 주세요.');
   }catch(e){
     const m = saveStop ? 'stop' : e && e.message;       // 취소했거나 다른 영상을 넣어 멈춘 경우: 그 뒤에 난 오류(닫힌 파일 읽기 등)는 취소로 본다
     if(m !== 'stop'){ console.error(e); window.__serr = String(e && e.stack || e); }
-    say(m === 'stop' ? '저장을 취소했습니다.'
-      : m === 'noenc' ? '이 브라우저에서는 영상을 저장할 수 없습니다. 아이폰은 iOS 를 최신으로 올린 뒤, 안드로이드·PC 는 크롬에서 다시 해 주세요.'
-      : m === 'nolib' ? '저장 도구를 받지 못했습니다. 인터넷 연결을 확인한 뒤 [영상 저장]을 다시 눌러 주세요.'
-      : '저장하지 못했습니다. ' + String(m || e).slice(0, 100) + ' [영상 저장]을 다시 눌러 주세요.');
-    window.__saveFail = m === 'stop' ? null : String(m || e).slice(0, 200);
+    job.state = m === 'stop' ? 'stop' : 'fail'; job.error = m === 'stop' ? '' : safeErr(e); job.sec = +((performance.now() - t0)/1000).toFixed(1);
+    const tr = job.tries[job.tries.length - 1]; if(tr && tr.result === '진행 중') tr.result = m === 'stop' ? '취소' : '실패: ' + job.error;
+    if(saveJob === job){                                 // 그 사이 영상을 바꿨으면(새 화면) 앞 저장의 글·실패를 새 화면에 적지 않는다
+      say(m === 'stop' ? '저장을 취소했습니다.'
+        : m === 'noenc' ? '이 브라우저에서는 영상을 저장할 수 없습니다. 아이폰은 iOS 를 최신으로 올린 뒤, 안드로이드·PC 는 크롬에서 다시 해 주세요.'
+        : m === 'nolib' ? '저장 도구를 받지 못했습니다. 인터넷 연결을 확인한 뒤 [영상 저장]을 다시 눌러 주세요.'
+        : '저장하지 못했습니다. ' + String(m || e).slice(0, 160) + ' [영상 저장]을 다시 눌러 주세요.');
+      window.__saveFail = m === 'stop' ? null : job.error;
+    }
     try{ if(out && out.state !== 'finalized') await out.cancel(); }catch(_){}
   }finally{
     closeV(v2);
     if(oc){ oc.width = oc.height = 0; }                   // 저장용 캔버스의 그래픽 메모리를 바로 돌려준다(청소를 기다리지 않는다)
     out = null;
+    if(info){ info.busy--; if(info.dead) freeSrc(info); }  // 저장하는 동안 영상이 바뀌었으면, 미뤄 둔 닫기를 지금 한다
     saving = false; saveStop = false; keepAwake(false); saveUI(); saveInfo().catch(() => {});
   }
 }
-// 진단 정보: 이 기기에서 영상을 어떻게 읽었고 어떻게 저장했는지를 글로 모은다(영상·파일 이름·개인 정보는 넣지 않는다). 문제가 있을 때 복사해 보내는 용도.
+// 진단 정보: 이 기기에서 영상을 어떻게 읽었고 어떻게 저장했는지를 글로 모은다. 문제가 있을 때 복사해 보내는 용도.
+// 넣지 않는 것: 파일 이름, 영상·사진, 관절 좌표, 오류의 자세한 내용(스택). 넣는 것: 크기·fps·장면 수·시각 차이·저장 경로와 수치.
 function saveDiag(){
-  const i = srcInfo, p = window.__savePlan, d = window.__saved, e = saveEnv(), L = [];
+  const i = srcInfo, p = window.__savePlan, j = saveJob, e = saveEnv(), L = [];
   L.push('RUPPELL 저장 진단 ' + new Date().toISOString().slice(0, 16).replace('T', ' '));
   L.push('브라우저: ' + navigator.userAgent);
   L.push('기기: 손가락 화면 ' + (e.handheld ? '예' : '아니오') + ' · 메모리 ' + (navigator.deviceMemory || '모름') + 'GB · 장면 알림 ' + (HAS_VFC ? '있음' : '없음') + ' · 인코더 ' + ('VideoEncoder' in window ? '있음' : '없음'));
-  if(i) L.push('원본: ' + i.w + '×' + i.h + ' · fps ' + (i.fps ? i.fps.toFixed(3) : '모름') + ' · 장면 ' + (i.times ? i.times.length : '모름') + '개 · 첫 장면 시각 ' + (i.first != null ? i.first.toFixed(4) + '초' : '모름') + ' · 시각표 ' + (!i.times ? '없음' : i.trust ? '믿음(0초 시작)' : typeof i.offsetSec === 'number' ? '재서 맞춤(차이 ' + i.offsetSec.toFixed(4) + '초)' : '못 믿음(고른 간격으로 넘김)') + ' · HDR ' + (i.hdr ? '예' : '아니오') + ' · 바로 풀기 ' + (i.canDecode ? '가능' : '불가') + (i.directBad ? ' · 바로 풀기 확인 실패: ' + i.directBad : '') + (i.why ? ' · 읽기 오류: ' + i.why.slice(0, 80) : '') + (i.file ? ' · 파일 ' + (i.file.size/1048576).toFixed(1) + 'MB ' + (i.file.type || '') : ''));
-  else L.push('원본: 아직 읽지 않음');
-  if(pre) L.push('분석 구간: ' + pre.a.toFixed(2) + '초부터 ' + (pre.n*PSTEP).toFixed(2) + '초');
-  if(p) L.push('저장 전 안내: ' + p.sp + '배 · ' + p.q + ' · ' + p.W + '×' + p.H + ' · ' + p.fps + 'fps · ' + p.seconds + '초 · 실제 장면 ' + p.real + '장 · 약 ' + p.mb + 'MB · ' + (p.direct ? '바로 풀기' : '넘기기(' + p.why + ')') + (p.grid ? ' · 고른 간격' : ' · 시각표'));
-  if(d) L.push('마지막 저장: ' + d.sp + '배 · ' + d.q + ' · ' + d.w + '×' + d.h + ' · ' + d.fps + 'fps · ' + d.seconds + '초 · 실제 장면 ' + d.real + '/' + d.planned + '장(파일 ' + d.frames + '장) · ' + (d.bytes/1048576).toFixed(1) + 'MB · 정한 화질 ' + (d.bitrate/1e6).toFixed(2) + 'Mbps, 실제 ' + d.mbps + 'Mbps · ' + (d.direct ? '바로 풀기' : '넘기기(' + d.how + ')') + (d.grid ? ' · 고른 간격' : ' · 시각표') + ' · 장면 확인 ' + ({ on: '함', off: '이 브라우저에서 안 됨', none: '안 함' })[d.verify] + ' · 확인 못 한 장면 ' + d.misses + ' · 겹쳐서 뺀 장면 ' + d.dups + ' · 걸린 시간 ' + d.sec + '초');
-  else L.push('마지막 저장: 없음' + (window.__saveFail ? ' · 실패: ' + window.__saveFail : ''));
+  L.push('[지금 영상] ' + videoN + '번째로 넣은 영상');
+  if(i){
+    L.push('원본 크기: ' + i.w + '×' + i.h + ' · 장면 ' + (i.times ? i.times.length + '개' : '확인 못 함') + ' · HDR ' + (i.hdr ? '예' : '아니오') + ' · 바로 풀기 ' + (i.canDecode ? '가능' : '불가') + (i.file ? ' · 파일 ' + (i.file.size/1048576).toFixed(1) + 'MB' : ''));
+    L.push('원본 fps: ' + (i.fps ? i.fps.toFixed(3) + ' (파일의 장면 시각으로 계산한 값)' : '확인 못 함 (저장할 때는 1/30초 간격으로 넘기며, 이때의 fps 는 어림값)'));
+    L.push('파일 시각과 화면 시각의 차이: ' + (!i.times ? '확인 못 함(시각표 없음)' : i.trust ? '0초 (첫 장면이 0초에서 시작)' : typeof i.offsetSec === 'number' ? i.offsetSec.toFixed(4) + '초 (실제로 재서 확인. 파일의 첫 장면 ' + (i.first ?? 0).toFixed(4) + '초)' : '확인 못 함 (파일의 첫 장면 ' + (i.first ?? 0).toFixed(4) + '초. 고른 간격으로 넘김)' + (i.calFail ? ' · 재다가 어긋난 곳 ' + i.calFail.at + '초, 올라온 시각 ' + i.calFail.got + ', 알림 ' + i.calFail.n0 + '→' + i.calFail.n1 : '')));
+    if(i.directBad || i.seekBad || i.why) L.push('이 영상에서 있었던 일: ' + [i.directBad && '바로 풀기 못 씀(' + i.directBad + ')', i.seekBad, i.why && '파일 정보를 읽지 못함'].filter(Boolean).join(' · '));
+  }else L.push('원본: 아직 읽지 않음');
+  if(pre) L.push('분석 구간: ' + pre.a.toFixed(3) + '초 ~ ' + pre.b.toFixed(3) + '초 (' + pre.n + '칸) · 영상 길이 ' + (isFinite(video.duration) ? video.duration.toFixed(3) + '초' : '모름') + (saveSpan().toEnd ? ' · 끝까지' : '') + (saveSpan().fromStart ? ' · 처음부터' : ''));
+  if(p) L.push('저장 전 안내(지금 고른 값): ' + p.sp + '배 · ' + p.q + ' · 출력 ' + p.W + '×' + p.H + ' · ' + (p.fpsKnown ? '' : '약 ') + p.fps + 'fps · ' + p.seconds + '초 · 구간 안 원본 장면 ' + p.srcCount + '장 · 넣을 장면 ' + p.real + '장 · 약 ' + p.mb + 'MB · ' + (p.direct ? '바로 풀기' : '넘기기(' + p.why + ')') + (p.grid ? ' · 고른 간격' : ' · 시각표'));
+  if(!j) L.push('[저장 작업] 이 영상으로는 아직 저장하지 않음');
+  else{
+    L.push('[저장 작업 ' + j.id + '번] ' + ({ run: '진행 중', ok: '성공', fail: '실패', stop: '취소함' })[j.state] + (j.video !== videoN ? ' (앞 영상의 작업)' : '') + ' · ' + (j.sp ?? '?') + '배 · ' + (j.q || '?') + ' · 걸린 시간 ' + j.sec + '초' + (j.error ? ' · 오류: ' + j.error : ''));
+    j.tries.forEach((t, n) => L.push('  시도 ' + (n + 1) + ': ' + t.path + (t.why ? ' (' + t.why + ')' : '') + ' · 출력 ' + t.W + '×' + t.H + ' · 구간 안 원본 장면 ' + t.src + ' · 계획 ' + t.planned + ' · 인코더에 넣음 ' + t.added + ' · 확인 성공 ' + t.verified + ' · 확인 실패 ' + t.failed + ' · 같은 장면이라 뺌 ' + t.dups + ' · 다시 넘김 ' + t.retries + '회 · 가장 오래 기다림 ' + t.maxWait + 'ms · 장면 확인 ' + (t.verify || '-') + ' · 시각 차이 ' + (t.off || 0).toFixed(4) + '초 · 결과 ' + t.result + (t.note ? ' · ' + t.note : '')));
+    if(j.out) L.push('  저장 파일: ' + j.out.w + '×' + j.out.h + ' · ' + j.out.fps + 'fps · ' + j.out.seconds + '초 · ' + (j.out.bytes/1048576).toFixed(1) + 'MB · 정한 화질 ' + (j.out.bitrate/1e6).toFixed(2) + 'Mbps, 실제 ' + j.out.mbps + 'Mbps');
+  }
   return L.join('\n');
 }
 if($('saveD')) $('saveD').onclick = async () => {

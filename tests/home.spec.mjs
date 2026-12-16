@@ -140,9 +140,8 @@ test('정규 신청서: 빈 채로는 넘어가지 않고, 다 채우면 완료 
   await expect(done).toBeHidden();
   await page.locator('#o-disc').selectOption('BMX 프리스타일');
   await page.locator('#o-class').selectOption({ index: 1 });
-  await page.locator('#o-child').fill('시험');
-  await page.locator('#o-age').fill('9');
-  await page.locator('#o-phone').fill('010-0000-0000');
+  // 3차 검토(2026-12-16): 미리보기에서는 이름·나이·연락처를 받지 않는다 → 그 칸들은 예시 값으로 잠겨 있다(직접 적지 않는다)
+  for (const id of ['#o-child', '#o-age', '#o-parent', '#o-phone']) expect(await page.locator(id).evaluate(e => e.readOnly && e.value.length > 0), id + ' 는 예시로 잠겨 있어야 한다').toBe(true);
   await form.locator('button[type=submit]').click();
   await expect(done, '동의를 안 누르면 넘어가면 안 됨').toBeHidden();
   await page.locator('#o-agree').check();
@@ -153,7 +152,7 @@ test('정규 신청서: 빈 채로는 넘어가지 않고, 다 채우면 완료 
   await page.goto('./#home');
   await page.goto('./#apply-offline');
   await expect(form, '다시 들어오면 새 신청서').toBeVisible();
-  await expect(page.locator('#o-child')).toHaveValue('');
+  await expect(page.locator('#o-child')).toHaveValue('김루펠');   // 3차 검토: 미리보기에서는 예시 값으로 되돌아간다(예전에는 빈칸)
 });
 
 test('온라인 신청서: 상품을 안 고르면 안내가 나오고, 가격표에서 고른 상품이 미리 선택된다', async ({ page }) => {
@@ -265,53 +264,103 @@ test('현재 인원: 확인된 0명은 "0명", 시트에 없는 반(레이싱·�
   for (const k of ['racing_beginner', 'racing_intermediate', 'racing_elite']) await expect(page.locator('[data-now="' + k + '"]')).toHaveText('문의');
   await expect(page.locator('#one .seat .now')).toHaveText('문의');
 });
-for (const [view, form] of [['apply-offline', '#f-off'], ['apply-online', '#f-on']]){
-  test('신청서(' + view + '): 적기 전에 미리보기라는 안내가 보이고, 예시로 채워 끝까지 확인할 수 있다', async ({ page }) => {
+for (const [view, form, agree] of [['apply-offline', '#f-off', ['#o-agree']], ['apply-online', '#f-on', ['#n-safe', '#n-agree']]]){
+  test('신청서(' + view + '): 미리보기라는 안내가 맨 위에 있고, 개인정보 칸은 예시로 잠겨 있으며, 동의는 대신 눌러 주지 않는다', async ({ page }) => {
     const sent = []; page.on('request', r => { if (r.method() !== 'GET') sent.push(r.url()); });
     await page.goto('./#' + view);
-    const note = page.locator('#v-' + view + ' .prev');
+    const main = page.locator('#v-' + view), note = main.locator('.prev');
     await expect(note).toBeVisible();
     await expect(note).toContainText('미리보기'); await expect(note).toContainText('접수되지 않습니다');
     const noteY = (await note.boundingBox()).y, firstY = (await page.locator(form + ' input, ' + form + ' select').first().boundingBox()).y;
     expect(noteY, '안내가 첫 입력 칸보다 위에 있어야 한다').toBeLessThan(firstY);
-    await expect(page.locator(form)).not.toContainText('헤드 코치가 확인한 뒤 연락드립니다');     // 접수되지 않는데 연락한다고 쓰지 않는다
-    await page.locator('#v-' + view + ' [data-example]').click();
+    // 접수되지 않는데 연락·안내를 약속하는 글이 없어야 한다(3차 검토: 화면 맨 위 문장에 남아 있었다)
+    const text = await main.innerText();
+    expect(text).not.toMatch(/연락드립니다|직접 연락해|연락해 결제|확인한 뒤 연락/);
+    await expect(main.locator('button[type=submit]')).toContainText('미리보기');
+    // 이름·나이·연락처 칸: 예시 값이 들어 있고 바꿀 수 없다
+    const locked = await page.locator(form + ' input[type=text], ' + form + ' input[type=tel], ' + form + ' textarea').evaluateAll(els => els.map(e => [e.id, e.readOnly, e.value]));
+    for (const [id, ro, v] of locked){ expect(ro, id + ' 잠김').toBe(true); expect(v.length, id + ' 예시 값').toBeGreaterThan(0); }
+    await page.locator(form + ' input[type=tel]').click(); await page.keyboard.type('01099998888');
+    await expect(page.locator(form + ' input[type=tel]')).toHaveValue('010-0000-0000');
+    // [나머지도 예시로 채우기]는 동의 칸을 누르지 않는다 → 그대로 보내면 넘어가지 않는다
+    await main.locator('[data-example]').click();
+    for (const a of agree) await expect(page.locator(a), '동의 칸을 대신 누르면 안 된다').not.toBeChecked();
     await page.locator(form + ' button[type=submit]').click();
-    await expect(page.locator('#v-' + view + ' .done')).toBeVisible();
+    await expect(main.locator('.done')).toBeHidden();
+    for (const a of agree) await page.locator(a).check();
+    await page.locator(form + ' button[type=submit]').click();
+    await expect(main.locator('.done')).toBeVisible();
+    await expect(main.locator('.done')).toContainText('접수되지 않았습니다');
     expect(sent).toEqual([]);
   });
 }
 test('온라인 신청서: 자녀로 보낸 뒤 다시 들어와 본인으로 신청해도 막히지 않는다(숨은 아이 칸이 필수로 남지 않는다)', async ({ page }) => {
   await page.goto('./#apply-online');
-  const fill = async () => { await page.locator('label:has(#n-p1)').click(); await page.locator('#n-bike').selectOption('MTB'); await page.locator('#n-name').fill('시험'); await page.locator('#n-phone').fill('010-0000-0000'); await page.locator('#n-safe').check(); await page.locator('#n-agree').check(); };
+  const fill = async () => { await page.locator('label:has(#n-p1)').click(); await page.locator('#n-bike').selectOption('MTB'); await page.locator('#n-safe').check(); await page.locator('#n-agree').check(); };
   await fill(); await page.locator('label:has(#n-t2)').click();
   await expect(page.locator('#n-cname')).toBeEnabled();
+  // 실제 신청서가 됐을 때의 동작을 본다: 아이 칸을 비우면(미리보기의 예시 값을 지우면) 넘어가지 않아야 한다
+  // 잠긴(readonly) 칸은 브라우저가 '필수' 검사를 하지 않는다. 그래서 잠금을 풀고 비워서, 나중에 실제 신청서가 됐을 때의 동작을 본다.
+  await page.evaluate(() => { for (const id of ['n-cname', 'n-cage']){ const e = document.getElementById(id); e.readOnly = false; e.value = ''; } });
+  expect(await page.locator('#n-cname').evaluate(e => e.required), '보이는 아이 칸은 필수').toBe(true);
   await page.locator('#f-on button[type=submit]').click();
   await expect(page.locator('#v-apply-online .done'), '아이 칸이 비었으면 넘어가면 안 된다').toBeHidden();
-  await page.locator('#n-cname').fill('시험아이'); await page.locator('#n-cage').fill('9');
+  await page.evaluate(() => { document.getElementById('n-cname').value = '김루펠'; document.getElementById('n-cage').value = '9'; });
   await page.locator('#f-on button[type=submit]').click();
   await expect(page.locator('#v-apply-online .done')).toBeVisible();
   await page.goto('./#home'); await page.goto('./#apply-online');
   await expect(page.locator('#f-on')).toBeVisible(); await expect(page.locator('#kid')).toBeHidden();
-  await expect(page.locator('#n-t1')).toBeChecked(); await expect(page.locator('#n-cname')).toHaveValue('');
+  await expect(page.locator('#n-t1')).toBeChecked();
   expect(await page.locator('#n-cname').evaluate(e => [e.required, e.disabled]), '숨은 아이 칸: 필수 아님 · 꺼짐').toEqual([false, true]);
   await fill();
   await page.locator('#f-on button[type=submit]').click();
   await expect(page.locator('#v-apply-online .done')).toBeVisible();
 });
+
+// ---- 자바스크립트가 멈췄을 때: 적은 내용이 주소(GET)나 요청(POST)에 실리지 않는가 ----
+// 3차 검토(2026-12-16): 예전 검사는 신청서를 복제(cloneNode)해 "이벤트가 없는 상태"만 봤는데, 복제는 HTML 에 적힌 onsubmit 까지 같이 옮긴다.
+// 그래서 상황을 셋으로 나눠 따로 본다.
+//   ① 자바스크립트가 아예 꺼진 브라우저(HTML 에 적힌 onsubmit 도 돌지 않는다) → method="dialog" 만으로 막아야 한다
+//   ② 페이지 스크립트만 멈춤(붙인 이벤트 없음, onsubmit 속성은 살아 있음)
+//   ③ ②에서 onsubmit 속성까지 없는 경우(method="dialog" 만 남음)
+// 각 상황에서 [보내기] 누르기와 입력 칸에서 Enter 누르기를 둘 다 해 본다. 잠긴 칸에도 억지로 표식 값을 넣어 가장 나쁜 경우를 본다.
+const MARK = /비밀이름XYZ|9999-8888|99998888/;
+async function leakCheck(page, form, how){
+  const reqs = []; page.on('request', r => reqs.push(r.method() + ' ' + r.url() + ' ' + (r.postData() || '')));
+  await page.evaluate(([sel, how]) => {
+    let f = document.querySelector(sel);
+    if (how !== 'nojs'){ const c = f.cloneNode(true); f.replaceWith(c); f = c; if (how === 'noattr') f.removeAttribute('onsubmit'); }
+    for (let e = f; e; e = e.parentElement) e.hidden = false;
+    f.querySelectorAll('[disabled]').forEach(e => { e.disabled = false; }); f.querySelectorAll('[required]').forEach(e => { e.required = false; });
+    f.querySelectorAll('[readonly]').forEach(e => { e.readOnly = false; });
+    f.querySelector('input[type=text]').value = '비밀이름XYZ'; f.querySelector('input[type=tel]').value = '010-9999-8888';
+  }, [form, how]);
+  expect(await page.locator(form).getAttribute('method')).toBe('dialog');
+  const before = page.url(); reqs.length = 0;
+  await page.locator(form + ' button[type=submit]').click();
+  await page.waitForTimeout(400);
+  expect(page.url(), '[보내기] 뒤 주소가 바뀌면 안 된다').toBe(before);
+  await page.locator(form + ' input[type=tel]').focus(); await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  expect(page.url(), 'Enter 뒤 주소가 바뀌면 안 된다').toBe(before);
+  expect(new URL(page.url()).search, '주소에 쿼리가 붙으면 안 된다').toBe('');
+  for (const r of reqs) expect(decodeURIComponent(r)).not.toMatch(MARK);
+  expect(reqs.filter(r => !r.startsWith('GET')), '보내는 요청(POST 등)이 있으면 안 된다').toEqual([]);
+  expect(await page.locator(form + ' input[type=tel]').inputValue(), '표식 값이 실제로 들어 있던 상태에서 확인했다').toBe('010-9999-8888');
+}
 for (const [view, form] of [['apply-offline', '#f-off'], ['apply-online', '#f-on']]){
-  test('신청서(' + view + '): 자바스크립트가 멈춘 상태로 보내기를 눌러도 적은 내용이 주소나 요청에 실리지 않는다', async ({ page }) => {
-    const reqs = []; page.on('request', r => reqs.push(r.method() + ' ' + r.url() + ' ' + (r.postData() || '')));
-    await page.goto('./#' + view);
-    // 동작(이벤트)이 하나도 붙지 않은 신청서로 바꿔치기한다 = 스크립트가 중간에 멈춘 상황
-    await page.evaluate(sel => { const f = document.querySelector(sel), c = f.cloneNode(true); c.hidden = false; f.replaceWith(c); c.querySelectorAll('[disabled]').forEach(e => { e.disabled = false; }); c.querySelectorAll('[required]').forEach(e => { e.required = false; }); }, form);
-    await page.locator(form + ' input[type=text]').first().fill('비밀이름XYZ');
-    await page.locator(form + ' input[type=tel]').fill('010-9999-8888');
-    const before = page.url(); reqs.length = 0;
-    await page.locator(form + ' button[type=submit]').click();
-    await page.waitForTimeout(500);
-    expect(page.url(), '주소가 바뀌면 안 된다').toBe(before);
-    for (const r of reqs) expect(decodeURIComponent(r)).not.toMatch(/비밀이름XYZ|9999-8888|99998888/);
-    expect(reqs.filter(r => !r.startsWith('GET')), '보내는 요청이 있으면 안 된다').toEqual([]);
+  test('신청서(' + view + '): ① 자바스크립트가 아예 꺼진 브라우저에서 보내기·Enter 를 눌러도 내용이 주소나 요청에 실리지 않는다', async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ javaScriptEnabled: false, baseURL }), page = await ctx.newPage();
+    try{
+      await page.goto('./#' + view);
+      expect(await page.evaluate(() => typeof window.__noJsProbe), '페이지 스크립트가 돌지 않는 상태').toBe('undefined');
+      await leakCheck(page, form, 'nojs');
+    }finally{ await ctx.close(); }
+  });
+  test('신청서(' + view + '): ② 페이지 스크립트가 멈춘 상태(붙인 이벤트 없음)에서도 실리지 않는다', async ({ page }) => {
+    await page.goto('./#' + view); await leakCheck(page, form, 'clone');
+  });
+  test('신청서(' + view + '): ③ onsubmit 속성까지 없어도(method="dialog" 만 남아도) 실리지 않는다', async ({ page }) => {
+    await page.goto('./#' + view); await leakCheck(page, form, 'noattr');
   });
 }

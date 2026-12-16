@@ -86,3 +86,35 @@ test('장면 사이를 이어 그릴 때(preAt·ghostAt): 추적 대상이 다�
   assert.equal(typeof TM.joined, 'function');
   assert.equal(TM.joined([0, 0, 1, 1, -1], 0), true); assert.equal(TM.joined([0, 0, 1, 1, -1], 1), false); assert.equal(TM.joined([0, 0, 1, 1, -1], 3), false);
 });
+
+// ---- 3차 검토(2026-12-16) ----
+import { sameBox, keysOnTrack, adj } from '../../video/track-math.js';
+const P3 = (x, R = 100, riders = 0) => ({ lm: Array.from({ length: 33 }, (_, i) => ({ x, y: 400 + (i % 2 ? -0.4 : 0.4)*R, v: 1 })), pair: true, riders });
+test('3차: 재생 중 분석 — 0초 100, 0.1초 미검출, 0.2초 800(몸 크기 100)은 같은 사람이 아니다(예전: 0.3초 안이라 이어서 450 을 만들었다)', () => {
+  assert.equal(sameBox({ x: 100, y: 400, R: 100 }, { x: 800, y: 400, R: 100 }, 6), false);
+  assert.equal(sameBox({ x: 100, y: 400, R: 100 }, { x: 160, y: 400, R: 100 }, 6), true, '조금 움직인 같은 사람은 잇는다');
+  assert.equal(sameBox({ x: 100, y: 400, R: 100 }, { x: 400, y: 400, R: 100 }, 6, { x: 50, y: 0 }), true, '오던 속도로 설명되면 잇는다');
+});
+test('3차: 이웃한 장면이라도 크기가 1.6배 넘게 달라지면 이어진 것으로 보지 않는다(구간 나누기와 추적 번호가 같은 기준)', () => {
+  assert.equal(adj({ x: 100, y: 0, R: 100 }, { x: 130, y: 0, R: 230 }), false);
+  assert.equal(adj({ x: 100, y: 0, R: 100 }, { x: 130, y: 0, R: 150 }), true);
+  const t = [P3(100), P3(100), P3(130, 230), P3(130, 230)];
+  assert.equal(buildSegs(t).length, 2); assert.deepEqual(trackIds(t), [0, 0, 1, 1]);
+});
+test('3차: 라이더를 골랐을 때 — 한 명만 확인된 영상(riders=1)의 떨어진 구간은 남기되 잇지 않는다. 확인 안 됐으면(riders=0) 숨긴다. 둘 이상 보였으면 숨긴다', () => {
+  const keep = (t) => { const s = buildSegs(t); chooseSegs(s, 0, t); return t.map((p, i) => !!p && s.some(g => g.keep && i >= g.a && i <= g.b)); };
+  assert.deepEqual(keep([P3(100, 100, 1), P3(100, 100, 0), null, P3(800, 100, 1), P3(800, 100, 0)]), [true, true, false, true, true], '둘 다 한 명만 확인');
+  assert.deepEqual(keep([P3(100, 100, 1), P3(100), null, P3(800), P3(800)]), [true, true, false, false, false], '뒤 구간은 확인 안 됨');
+  assert.deepEqual(keep([P3(100), P3(100), null, P3(800, 100, 1), P3(800)]), [true, true, false, false, false], '고른 구간이 확인 안 됨');
+  assert.deepEqual(keep([P3(100, 100, 1), P3(100), null, P3(800, 100, 2), P3(800, 100, 1)]), [true, true, false, false, false], '둘 이상 보인 영상');
+  const t = [P3(100, 100, 1), P3(100, 100, 1), null, P3(800, 100, 1), P3(800, 100, 1)]; fillGaps(t);
+  assert.equal(t[2], null, '남긴 구간 사이도 메우지 않는다');
+});
+test('3차: 고친 자세(고스트 교정)는 같은 추적 대상의 장면에만 쓴다', () => {
+  const tid = [0, 0, 0, -1, 1, 1, 1];
+  assert.deepEqual(keysOnTrack([1, 2], tid, 0), [1, 2]);
+  assert.deepEqual(keysOnTrack([1, 2], tid, 5), [], 'A 선수에서 고친 것을 B 선수 장면에 쓰지 않는다');
+  assert.deepEqual(keysOnTrack([1, 5], tid, 6), [5]);
+  assert.deepEqual(keysOnTrack([1, 5], tid, 3), [], '선이 없는 장면');
+  assert.deepEqual(keysOnTrack([1, 5], null, 3), [1, 5], '추적 번호가 없으면(재생 중 분석) 가리지 않는다');
+});

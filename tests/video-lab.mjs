@@ -66,8 +66,13 @@ export async function setOverlays(page, on){
   for (const id of ['tBody', 'tGaze', 'tGhost']) await page.locator('#' + id).evaluate((el, want) => { if (el.checked !== want) el.click(); }, on);
 }
 // 저장 단추를 눌러 mp4 를 받는다. o: { speed: '0.5'|'0.25'|'1', quality: 'normal'|'high'|'max' }
+// 저장 속도를 고른다. 화면에는 0.5배·0.25배만 있다. 1배는 내부 계산을 확인하는 시험에서만 쓰므로, 시험이 그 칸을 잠깐 만들어 넣는다(사용자 화면에는 없다).
+export async function pickSpeed(page, v){
+  await page.locator('#saveSp').evaluate((el, v) => { if(![...el.options].some(o => o.value === v)){ const o = document.createElement('option'); o.value = v; o.textContent = v + '배(시험)'; el.appendChild(o); } }, String(v));
+  await page.locator('#saveSp').selectOption(String(v));
+}
 export async function saveFromApp(page, outPath, o = {}){
-  await page.locator('#saveSp').selectOption(o.speed || '0.5');
+  await pickSpeed(page, o.speed || '0.5');
   if (o.quality && await page.locator('#saveQ').count()) await page.locator('#saveQ').selectOption(o.quality);
   await page.evaluate(() => { window.__saved = null; window.__serr = null; });
   const t0 = Date.now();
