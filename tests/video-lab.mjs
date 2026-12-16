@@ -86,3 +86,10 @@ export async function saveFromApp(page, outPath, o = {}){
   await dl.saveAs(outPath);
   return { saveSec: +((Date.now() - t0) / 1000).toFixed(1), name: dl.suggestedFilename(), saved: await page.evaluate(() => window.__saved), text: await page.locator('#saveT').textContent() };
 }
+// 저장본의 그림에서 앱이 그려 넣은 선의 가로 위치를 장면마다 잰다(원본의 같은 번호 장면과 견준다)
+export async function overlayX(page, saved, source, o = {}){
+  await lab(page);
+  await page.locator('#a').setInputFiles(saved);
+  await page.locator('#b').setInputFiles(source);
+  return page.evaluate(opts => window.overlayX(opts), o);
+}

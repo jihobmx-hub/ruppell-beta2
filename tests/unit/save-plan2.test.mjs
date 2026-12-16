@@ -72,7 +72,7 @@ test('바로 풀기 확인이 실패해 넘기기로 바뀌면, 바뀐 계획의
   const pc = { handheld: false, roomy: true, forced: null };
   const info = { w: 1080, h: 1920, fps: 120, times: times(120, 2, 0.005), trust: false, track: {}, canDecode: true, hdr: false };
   const asked = [];
-  const S = await SP.settle(info, span(2), 'high', 0.25, pc, { can: async p => { asked.push(p.bitrate); return true; }, checkDirect: async () => '장면 시각이 화면과 어긋남' });
+  const S = await SP.settle(info, span(2), 'high', 0.25, pc, { can: async p => { asked.push(p.bitrate); return true; }, checkDirect: async () => 'd_offset' });
   assert.equal(S.direct, false);
   assert.equal(S.plan.bitrate, saveBitrate(SAVE_Q.high, S.plan.W, S.plan.H, S.plan.fps), '최종 fps 로 계산한 비트레이트');
   assert.equal(asked[asked.length - 1], S.plan.bitrate, '인코더에 물어본 마지막 비트레이트 = 기록되는 비트레이트');
@@ -111,7 +111,7 @@ test('3차: 경로가 바뀌면 비트레이트도 실제로 달라지고, 인�
   const pc = { handheld: false, roomy: true, forced: null };
   const info = { w: 1080, h: 1920, fps: 0, times: times(60, 2, 0.005), trust: false, track: {}, canDecode: true, hdr: false };
   const asked = [], before = SP.planFor({ ...info }, span(2), 'high', 0.5, true);      // 전환 전(바로 풀기)의 계획
-  const S = await SP.settle(info, span(2), 'high', 0.5, pc, { can: async p => { asked.push(p.bitrate); return true; }, checkDirect: async () => '장면 시각이 화면과 어긋남' });
+  const S = await SP.settle(info, span(2), 'high', 0.5, pc, { can: async p => { asked.push(p.bitrate); return true; }, checkDirect: async () => 'd_offset' });
   assert.equal(S.direct, false);
   assert.ok(Math.abs(before.fps - S.plan.fps) > 1, '전환 전 fps ' + before.fps + ' 와 후 ' + S.plan.fps + ' 가 달라야 이 검사가 뜻이 있다');
   assert.notEqual(before.bitrate, S.plan.bitrate, '전환 전(' + before.bitrate + ')과 후(' + S.plan.bitrate + ')의 비트레이트가 달라야 한다');

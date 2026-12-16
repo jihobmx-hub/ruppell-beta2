@@ -124,4 +124,29 @@ window.compare = async (codes) => {
   }
   return res;
 };
+// 저장본(a)의 장면마다, 같은 번호의 원본(b) 장면과 다른 점(= 앱이 그려 넣은 선)의 가로 가운데를 잰다. 4차: 저장 파일의 "그림"으로 관절 시각을 확인하는 데 쓴다.
+//   o: { y0, y1 }  볼 세로 범위(0~1). 돌려주는 값: [{ code, t, d, cx(선의 가로 가운데, 픽셀. 없으면 null), n(다른 점 수) }], 그리고 저장본 크기
+window.overlayX = async (o = {}) => {
+  const A = await open(fileOf('a')), B = await open(fileOf('b'));
+  const W = await A.track.getDisplayWidth(), H = await A.track.getDisplayHeight();
+  if(W !== await B.track.getDisplayWidth() || H !== await B.track.getDisplayHeight()) throw new Error('저장본과 원본의 크기가 달라 견줄 수 없습니다');
+  const y0 = Math.floor(H*(o.y0 ?? 0.35)), y1 = Math.ceil(H*(o.y1 ?? 0.65)), h = y1 - y0;
+  const cv = new OffscreenCanvas(W, H), ctx = cv.getContext('2d', { willReadFrequently: true }), src = new Map();
+  for await (const s of new MB.VideoSampleSink(B.track).samples()){
+    s.draw(ctx, 0, 0, W, H); const r = readCode(ctx, W); s.close();
+    if(r.ok && !r.blend && !src.has(r.code)) src.set(r.code, ctx.getImageData(0, y0, W, h).data);
+  }
+  const out = [];
+  for await (const s of new MB.VideoSampleSink(A.track).samples()){
+    s.draw(ctx, 0, 0, W, H); const r = readCode(ctx, W), t = s.timestamp, d = s.duration; s.close();
+    const ref = src.get(r.code); if(!r.ok || !ref){ out.push({ code: r.code, t, d, cx: null, n: 0 }); continue; }
+    const x = ctx.getImageData(0, y0, W, h).data; let sw = 0, sx = 0, n = 0;
+    for(let p = 0, i = 0; p < x.length; p += 4, i++){
+      const df = Math.abs(x[p] - ref[p]) + Math.abs(x[p+1] - ref[p+1]) + Math.abs(x[p+2] - ref[p+2]);
+      if(df > 90){ sw += df; sx += df*(i % W + 0.5); n++; }
+    }
+    out.push({ code: r.code, t: +t.toFixed(5), d: +d.toFixed(5), cx: n > 40 ? sx/sw : null, n });
+  }
+  return { W, H, frames: out };
+};
 window.__labReady = true;

@@ -7,13 +7,11 @@ import path from 'node:path';
 import { ROOT } from './helpers.mjs';
 
 test('index.html 은 src 를 그대로 만든 결과다(직접 고친 흔적 없음)', () => {
-  const file = path.join(ROOT, 'index.html');
-  const before = fs.readFileSync(file);
-  try {
-    execFileSync('bash', ['build.sh'], { cwd: ROOT, stdio: 'pipe' });
-    const after = fs.readFileSync(file);
-    expect(after.equals(before), 'index.html 이 src 와 다릅니다. bash build.sh 를 돌린 뒤 올리세요.').toBe(true);
-  } finally { fs.writeFileSync(file, before); }
+  // 4차: 저장소의 index.html 을 덮어썼다 되돌리지 않고, 임시 폴더에 복사해 만든 뒤 견준다. 견줄 build.sh 를 바꿨을 때(RUPPELL_BUILD_SH)도 이 검사에 똑같이 적용된다.
+  const before = fs.readFileSync(path.join(ROOT, 'index.html'));
+  const r = sandbox(() => {});
+  expect(r.code, r.out).toBe(0);
+  expect(Buffer.from(r.html, 'utf8').equals(before), 'index.html 이 src 와 다릅니다. bash build.sh 를 돌린 뒤 올리세요.').toBe(true);
 });
 
 test('index.html 에 채워지지 않은 {{이름}} 과 옛 주소가 없다', () => {
@@ -24,17 +22,20 @@ test('index.html 에 채워지지 않은 {{이름}} 과 옛 주소가 없다', (
 
 // ---- 2026-12-15 교차 검토: 원본 파일이 빠졌는데도 "만들었습니다"라고 하던 문제 ----
 // 저장소를 건드리지 않게 임시 폴더에 build.sh 와 src 를 복사해서 돌린다.
-function sandbox(change){
+// RUPPELL_BUILD_SH(고치기 전 build.sh 로 같은 검사를 돌려 볼 때 쓴다)는 이 파일의 "build.sh 를 실행하는 모든 검사"에 적용된다(4차: 예전에는 두 검사가 저장소의 build.sh 를 직접 돌렸다).
+function sandbox(change, env){
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ruppell-build-'));
   fs.cpSync(path.join(ROOT, 'src'), path.join(dir, 'src'), { recursive: true });
   fs.copyFileSync(process.env.RUPPELL_BUILD_SH || path.join(ROOT, 'build.sh'), path.join(dir, 'build.sh'));   // RUPPELL_BUILD_SH: 고치기 전 build.sh 로 같은 검사를 돌려 볼 때만 쓴다
   fs.writeFileSync(path.join(dir, 'index.html'), 'OLD');
   change(dir);
   let code = 0, out = '';
-  try { out = execFileSync('bash', ['build.sh'], { cwd: dir, stdio: 'pipe' }).toString(); } catch (e) { code = e.status; out = String(e.stdout || '') + String(e.stderr || ''); }
+  const e2 = env ? env(dir) : {};
+  try { out = execFileSync('bash', ['build.sh'], { cwd: dir, stdio: 'pipe', env: { ...process.env, ...e2 } }).toString(); } catch (e) { code = e.status; out = String(e.stdout || '') + String(e.stderr || ''); }
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+  const made = e2.OUT && fs.existsSync(e2.OUT) ? fs.readFileSync(e2.OUT) : null;
   fs.rmSync(dir, { recursive: true, force: true });
-  return { code, out, html };
+  return { code, out, html, made };
 }
 test('임시 폴더에서도 정상 원본은 그대로 만들어진다', () => {
   const r = sandbox(() => {});
@@ -149,11 +150,9 @@ test('app.js 에서 화면 목록을 찾지 못하면 통과시키지 않고 멈
   expect(r.html).toBe('OLD');
 });
 test('OUT 을 주면 그 자리에 만들고 작업 폴더의 index.html 은 건드리지 않는다', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ruppell-out-')), out = path.join(dir, 'x.html'), file = path.join(ROOT, 'index.html'), before = fs.readFileSync(file);
-  try{
-    execFileSync('bash', ['build.sh'], { cwd: ROOT, stdio: 'pipe', env: { ...process.env, OUT: out.replace(/\\/g, '/') } });
-    expect(fs.readFileSync(out).equals(before), 'OUT 에 만든 것이 index.html 과 같다').toBe(true);
-    expect(fs.readFileSync(file).equals(before)).toBe(true);
-  }finally{ fs.rmSync(dir, { recursive: true, force: true }); }
+  const r = sandbox(() => {}, dir => ({ OUT: path.join(dir, 'x.html').replace(/\\/g, '/') }));
+  expect(r.code, r.out).toBe(0);
+  expect(r.made && r.made.equals(fs.readFileSync(path.join(ROOT, 'index.html'))), 'OUT 에 만든 것이 저장소의 index.html 과 같다').toBe(true);
+  expect(r.html, '작업 폴더의 index.html 은 그대로').toBe('OLD');
 });
 

@@ -33,7 +33,7 @@ function velAt(T, i, dir){
 //   A, B: { x, y, R }  gap: 두 장면 사이의 칸 수(1/30초 단위)  va: A 까지 오던 한 칸당 속도, vb: B 에서 나가는 한 칸당 속도(모르면 0)
 export function sameBox(A, B, gap, va = { x: 0, y: 0 }, vb = { x: 0, y: 0 }){
   if(!(gap >= 1)) return false;
-  if(gap < 1.5 && adj(A, B)) return true;                       // 바로 이웃한 장면
+  if(gap < 1.5) return adj(A, B);                               // 바로 이웃한 장면: 이 판정 하나로 끝낸다(4차. 여기서 벗어난 것을 아래 속도 추정이 다시 이어 주지 않는다 → 구간 나누기와 추적 번호가 늘 같다)
   const r0 = Math.min(A.R, B.R), r1 = Math.max(A.R, B.R);
   if(r1 > r0*Math.min(2.2, 1.35 + 0.05*gap)) return false;
   const d = Math.hypot(B.x - A.x, B.y - A.y); if(d > (1.5 + 0.4*gap)*r0) return false;
@@ -73,18 +73,15 @@ export function buildSegs(T){
   return segs;
 }
 // 어느 구간을 남길지 정한다(keep). iS: 쓰는 사람이 라이더를 고른 장면 번호(안 골랐으면 -1). 돌려주는 값: 고른 사람이 들어 있는 구간(없으면 null)
-//   라이더를 골랐을 때: 고른 구간 + 그 구간과 이어지는 구간(sameRider)만 남긴다.
-//     이어지지 않는 구간은 "혼자 타는 영상"이라는 것이 확인됐을 때만 남긴다(자전거와 두 번 이상 같이 잡힌 구간에 한해):
-//       ① 자전거 탄 사람이 둘 이상 보인 장면이 없고, ② 고른 구간과 그 구간 둘 다에 "사람 찾기를 돌려 한 명만 본 장면(riders === 1)"이 있을 때.
-//     riders 가 0(사람 찾기를 돌리지 않은 장면)뿐이면 다른 선수가 없다고 확인된 것이 아니다 → 남기지 않는다(선을 그리지 않는다).
+//   라이더를 골랐을 때: 고른 구간 + 그 구간과 이어지는 구간(sameRider)만 남긴다. 이어지지 않는 구간은 남기지 않는다(선을 그리지 않는다).
+//     (3차까지는 "한 명만 본 장면(riders === 1)이 양쪽에 있으면 남김"이었다. 4차에서 없앴다: 그것은 같은 선수라는 근거가 아니다.)
 //   고르지 않았을 때: 자전거와 두 번 이상 같이 잡힌 구간 + 그와 이어지는 구간.
 export function chooseSegs(segs, iS, T){
   const root = iS >= 0 ? (segs.find(g => g.a <= iS && iS <= g.b) || segs.find(g => g.a <= iS + 10 && iS - 10 <= g.b)) : null;   // 고른 사람이 들어 있는 구간
   if(root || segs.some(g => g.pairs >= 3)){
-    const multi = T.some(c => c && c.riders >= 2);
-    const one = g => { for(let i = g.a; i <= g.b; i++) if(T[i] && T[i].riders === 1) return true; return false; };
-    const solo = !!root && !multi && one(root);
-    segs.forEach(g => g.keep = root ? (g === root || (g.pairs >= 2 && solo && one(g))) : g.pairs >= 2);   // 한 번은 우연히 겹칠 수 있어 두 번 이상일 때만 라이더로 본다
+    // 직접 골랐을 때(4차): 고른 구간에서 시작해 "이어지는 구간"만 남긴다. 떨어진 구간은 앞뒤에 한 명씩만 보였더라도 같은 선수라는 근거가 아니다
+    //   (앞 선수가 나가고 다른 선수가 들어와도 장면마다 한 명씩이다) → 남기지 않는다. 그 구간의 선수는 다시 고르거나, 혼자 찍힌 영상이면 고르지 않고 자동으로 둔다.
+    segs.forEach(g => g.keep = root ? g === root : g.pairs >= 2);   // 자동: 한 번은 우연히 겹칠 수 있어 자전거와 두 번 이상 같이 잡힌 구간만 라이더로 본다
     for(let again2 = true; again2; ){
       again2 = false;
       for(const g of segs) if(!g.keep) for(const k of segs) if(k.keep){
@@ -108,6 +105,16 @@ export function fillGaps(T){
   }
   return T;
 }
+// 시각 t 의 자세를 미리 분석한 칸에서 꺼낼 때: 몇 번째 칸(i)과 다음 칸 사이의 어디(k: 0~1)인가.
+//   칸 i 는 a + (i + 0.5)×step 시각의 장면으로 분석한다. 다만 마지막 칸은 정한 구간(과 영상)의 끝을 넘지 않게 lastT 에서 분석한다(4차) → 마지막 두 칸 사이는 그 실제 간격으로 나눈다.
+export function cellAt(t, a, n, step, lastT){
+  const x = (t - a)/step - 0.5, i = Math.max(0, Math.min(n - 1, Math.floor(x)));
+  let k = Math.max(0, Math.min(1, x - i));
+  if(i === n - 2 && typeof lastT === 'number'){ const c = a + (i + 0.5)*step, w = lastT - c; k = w > 1e-6 ? Math.max(0, Math.min(1, (t - c)/w)) : (t >= lastT ? 1 : 0); }
+  return { i, k };
+}
+// 미리 분석에서 칸 i 를 실제로 볼 시각: 칸의 가운데. 정한 구간의 끝(bEnd)과 영상의 끝(dur)을 넘지 않는다.
+export const cellTime = (i, a, step, bEnd, dur) => Math.max(a, Math.min(a + (i + 0.5)*step, bEnd - 0.0005, (isFinite(dur) ? dur : bEnd) - 0.001));
 // 장면마다 '몇 번째 추적 대상'인지 번호를 붙인다. 못 찾은 장면은 -1. 번호가 다른 장면끼리는 섞거나 잇지 않는다.
 // 바로 앞 장면과 같은 사람(sameRider: 자리·크기·속도)일 때만 같은 번호, 아니면 새 번호. 구간 나누기(buildSegs)와 같은 기준을 쓴다.
 export function trackIds(T){

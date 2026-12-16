@@ -1,5 +1,6 @@
 // 영상 저장 계획 계산(화면·브라우저 기능을 쓰지 않는 순수 계산). app.js 가 불러 쓰고, tests/unit/save-plan.test.mjs 가 검사한다.
 // 화질 단계의 숫자를 바꾸려면 여기 SAVE_Q 만 고친다.
+import { directCode } from './save-err.js';
 export const SAVE_Q = {   // long: 저장 영상의 긴 변 한도(원본보다 키우지는 않는다), fps: 초당 장면 한도, mbps: 1080x1920·30fps 기준 화질(크기와 fps 에 따라 늘고 준다)
   normal: { name: '일반 화질',  long: 1280, fps: 30, mbps: 5 },
   high:   { name: '고화질',     long: 1920, fps: 60, mbps: 10 },
@@ -9,6 +10,17 @@ export const SAVE_MAX_MB = 400;   // 저장 파일은 다 만들 때까지 메�
 export const even = x => Math.max(2, Math.round(x) & ~1);   // 인코더는 짝수 크기만 받는다
 export const saveBitrate = (q, W, H, fps) => Math.round(Math.min(60e6, Math.max(1e6, q.mbps*1e6 * Math.pow(W*H/2073600, 0.85) * Math.pow(Math.min(60, Math.max(15, fps))/30, 0.7))));
 
+// 길이 len 의 구간을 g 간격 칸으로 나눌 때, 가운데가 구간 안(끝 제외)에 있는 칸 수.
+export const gridCount = (len, g) => Math.max(0, Math.ceil(len/g - 0.5 - 1e-6));
+// 저장 영상의 한 장면에 그릴 관절·고스트의 시각 = 그 장면이 화면에 보이는 시간의 가운데.
+//   f: 계획의 장면 { ts: 화면 시각, d: 길이 }, mt: 넘기기에서 확인된 화면 시각(없으면 f.ts), grid: 고른 간격으로 넘기는가, fps: 원본 fps(모르면 0)
+//   시각표가 있으면(grid 아님) f.d 는 그 그림이 실제로 보이는 시간이다 → 그대로 쓴다(간격이 들쭉날쭉한 원본의 100ms 짜리 장면은 50ms 지점).
+//   고른 간격이면 f.d 는 넘기는 간격(어림)이라 원본 장면보다 길 수 있다 → 원본 장면 길이(1/fps)를 넘기지 않는다.
+//   느리게 저장해 늘어난 출력 길이(od)나 건너뛴 장면 몫은 여기에 쓰지 않는다.
+export function poseTime(f, mt, grid, fps){
+  const shown = typeof mt === 'number' ? mt : f.ts, d = grid && fps > 0 ? Math.min(f.d, 1/fps) : f.d;
+  return shown + d/2;
+}
 // 저장하면 어떻게 나올지 계산한다(크기·fps·길이·용량·장면 목록). 실제 저장도 이 계산을 그대로 쓴다.
 //   src:  { w, h, fps, times, off }  원본의 크기, fps, 장면 시각표 [[파일 시각, 길이], ...] (없으면 null), off: 화면 시각 - 파일 시각(확인된 값만. 모르면 0)
 //   span: { a, n, step, b }           분석한 구간의 시작(초), 칸 수, 한 칸 길이(초), 끝(초. 없으면 a + n×step)
@@ -40,7 +52,8 @@ export function planSave(src, span, qKey, sp){
   // 원본 fps 도 모르면 분석 칸(1/30초)으로 본다(이때 fps 는 실제 값이 아니라 어림이다 → fpsKnown=false).
   if(!fr || !fr.length){
     grid = true;
-    const g = src.fps > 0 ? 1/Math.min(src.fps, q.fps/sp) : span.step, m = Math.max(1, Math.floor((b - a)/g + 1e-6));
+    // 장면 수: 칸의 가운데 a + (j + 0.5)g 가 구간 [a, b) 안에 있는 칸만 센다(4차). 내림(29.97fps 2초 → 59장)도 무조건 올림도 아니다. 가운데가 끝과 정확히 같으면 뺀다.
+    const g = src.fps > 0 ? 1/Math.min(src.fps, q.fps/sp) : span.step, m = Math.max(1, gridCount(b - a, g));
     fr = []; for(let j = 0; j < m; j++) fr.push([a + j*g, g, a + j*g, g]);
   }
   // 저장 영상의 시간축을 화질 한도 fps 의 칸으로 나누고, 한 칸에 원본 장면을 하나만 쓴다. 같은 칸에 또 들어온 장면은 버리고 앞 장면을 그만큼 오래 보여 준다.
@@ -57,7 +70,7 @@ export function planSave(src, span, qKey, sp){
   const fpsKnown = src.fps > 0 || !grid;
   const srcFps = src.fps || (fr.length > 1 ? (fr.length - 1)/(fr[fr.length - 1][2] - fr[0][2]) : 30);
   const bitrate = saveBitrate(q, W, H, fps);
-  const srcCount = grid && src.fps > 0 ? Math.floor((b - a)*src.fps + 1e-6) : fr.length;   // 구간 안의 원본 장면 수(고른 간격일 때는 어림)
+  const srcCount = grid && src.fps > 0 ? gridCount(b - a, 1/src.fps) : fr.length;   // 구간 안의 원본 장면 수(고른 간격일 때는 어림)
   return { q, qKey, sp, W, H, list, shots, seconds, fps, srcFps, fpsKnown, bitrate, mb: bitrate*seconds/8/1048576, real: list.length, srcCount, sw, sh, grid, off, seekOff: off, a, b, smaller: W < sw - 1 || list.length < srcCount - 1 };
 }
 
@@ -68,6 +81,9 @@ export function canDirect(info, env){
   if(env.forced === 'seek' || env.forced === 'grid') return false;
   if(env.forced === 'direct') return true;
   if(info.directBad) return false;
+  // 마지막 수단(4차): 넘기기로는 장면을 확인할 수 없다는 것이 드러난 뒤에만(env.lastResort). 폰·작은 메모리 기기에서도 원본이 크지 않으면(약 1080p 까지) 바로 풀기를 쓴다.
+  //   바로 풀기는 장면을 파일 시각으로 직접 찾으므로 확인 없이 넣는 장면이 없다. 큰 원본(4K)은 메모리 걱정 때문에 여전히 쓰지 않는다.
+  if(env.lastResort && info.w*info.h <= 2.6e6) return true;
   return !(env.handheld || (info.w*info.h > 2.6e6 && !env.roomy));
 }
 // 저장 전 안내와 실제 저장이 같이 쓰는 계산.
@@ -95,7 +111,7 @@ export async function fitPlan(plan, can){
   throw new Error('noenc');
 }
 // 저장을 확정한다: 경로(바로 풀기/넘기기) → 장면 목록·fps → 인코더가 받는 크기 → 비트레이트 → 예상 용량. 인코더는 이 결과로만 만든다.
-//   io.checkDirect(plan): 바로 풀기가 화면과 같은 그림을 주는지 실제로 확인한다('' 이면 통과, 글이면 실패 이유). 저장 전 안내에서는 넣지 않는다(앞선 확인 결과 info.directBad 를 쓴다).
+//   io.checkDirect(plan): 바로 풀기가 화면과 같은 그림을 주는지 실제로 확인한다('' 이면 통과, 아니면 save-err.js 의 코드 d_…). 코드가 아닌 것(오류 문장 등)이 와도 d_error 로 바꿔 담는다. 저장 전 안내에서는 넣지 않는다(앞선 확인 결과 info.directBad 를 쓴다).
 //   io.can(p): 위 fitPlan 과 같다. 없으면 크기를 낮추지 않는다.
 export async function settle(info, span, qKey, sp, env, io = {}){
   let direct = canDirect(info, env), plan = planFor(info, span, qKey, sp, direct), changed = false;
@@ -103,13 +119,15 @@ export async function settle(info, span, qKey, sp, env, io = {}){
     const bad = await io.checkDirect(plan);
     if(bad){
       // 확인 결과를 영상 정보에 적어 둔다 → 다음부터는 저장 전 안내도 넘기기 기준으로 계산한다(안내와 실제가 어긋나지 않게)
-      info.directBad = bad; if(/어긋남/.test(bad)) info.offset = true;
+      info.directBad = directCode(bad); if(info.directBad === 'd_offset') info.offset = true;   // 이유는 코드로만 판단한다(문장에 어떤 낱말이 있는지로 가리지 않는다)
       const p2 = planFor(info, span, qKey, sp, false);
       changed = p2.real !== plan.real || Math.abs(p2.fps - plan.fps) > 0.01; direct = false; plan = p2;
     }
   }
   let fit = null;
   if(io.can){ const f = await fitPlan(plan, io.can); plan = f.plan; fit = f.fit; }
-  const why = direct ? '' : (env.forced === 'seek' || env.forced === 'grid') ? '시험용 넘기기' : info.directBad ? info.directBad : !(info.track && info.times) ? '원본 정보를 읽지 못함' : info.hdr ? 'HDR 영상' : !info.canDecode ? '바로 풀 수 없는 영상' : env.handheld ? '폰·태블릿' : '메모리가 작은 기기의 큰 원본';
+  // why: 이 방식이 된 이유의 코드(글은 save-err.js 의 whyText 가 만든다)
+  const usual = { ...env, lastResort: false };
+  const why = direct ? (canDirect({ ...info, directBad: '' }, usual) ? '' : 'last') : (env.forced === 'seek' || env.forced === 'grid') ? 'forced' : info.directBad ? directCode(info.directBad) : !(info.track && info.times) ? 'no_table' : info.hdr ? 'hdr' : !info.canDecode ? 'no_decode' : env.handheld ? 'handheld' : 'small_mem';
   return { plan, direct, why, fit, changed, tooBig: plan.mb > SAVE_MAX_MB };
 }

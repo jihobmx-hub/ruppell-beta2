@@ -321,7 +321,9 @@ test('장면 확인이 계속 틀리면 저장 파일을 내려 주지 않는다
     HTMLVideoElement.prototype.requestVideoFrameCallback = function(cb){ return orig.call(this, (now, md) => cb(now, Object.assign({}, md, { mediaTime: 0 }))); };
   });
   const bad = await saveFromApp(page, path.join(OUT, 'vfail-bad.mp4'), { speed: '0.5', quality: 'normal' });
-  expect(bad.error, '저장이 실패로 끝나야 한다').toContain('저장하지 않았습니다');
+  // 4차: 오류는 문장이 아니라 코드로 남는다(진단 글에 오류 원문을 싣지 않으려고) → 화면 글과 코드로 확인한다. 예전 기대: bad.error(오류 문장)에 '저장하지 않았습니다'
+  expect(bad.error, '저장이 실패로 끝나야 한다').toContain('verify'); expect(bad.text).toContain('저장하지 않았습니다');
+  expect(await page.evaluate(() => window.__saveFail)).toBe('verify');
   await expect(page.locator('#saveGo')).toHaveText('영상 저장', { timeout: 60_000 });
   expect(await page.evaluate(() => window.__dl), '내려받은 횟수').toBe(0);
   expect(await page.evaluate(() => window.__saved), '성공 기록이 남으면 안 된다').toBeNull();

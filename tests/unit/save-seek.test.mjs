@@ -46,15 +46,50 @@ test('재현(GPT): 알림은 오는데 시각이 계속 0초 → 고른 간격 �
   const v = fake(() => 0); v.always = true;
   await assert.rejects(seekSave(p.list, p, { v, sd: 1/120, check(){}, seek: (T, ok, w) => seekShown(v, T, ok, w, v.io), draw(){}, add: async () => {} }), e => e.code === 'verify');
 });
-test('장면 알림 기능이 없는 브라우저: 확인 없이 넘기고(예전 방식) 그 사실을 기록한다', async () => {
+// ── 4차(2026-12-16) 기대값 변경 기록 ──────────────────────────────────────────
+// 바꾸기 전(3차까지)의 두 검사:
+//   '장면 알림 기능이 없는 브라우저: 확인 없이 넘기고(예전 방식) 그 사실을 기록한다'  → verify 'none', why '장면 알림 기능 없음', 넣은 장면 8, 확인 0  (= 저장 성공)
+//   '기능은 있지만 멈춘 화면에서는 알림을 주지 않는 브라우저: 확인 불가로 기록하고 넘긴다' → verify 'none', why '장면 알림이 오지 않음', 넣은 장면 8  (= 저장 성공)
+// 바꾼 뒤: 둘 다 한 장도 넣지 않고 VerifyError(code 'verify').
+// 이유: 4차 지시의 정책 변경 — "기본 저장에서 검증 없이 성공하는 경로를 제거". 확인하지 못한 장면이 파일에 들어가면 앞 장면이 그대로 찍혀도 알 길이 없다.
+//       이것은 예전부터 지켜지던 규칙이 아니라 이번에 새로 엄격하게 바꾼 것이다. 다른 방식(바로 풀기)으로 다시 해 볼지는 app.js 가 정한다.
+test('[4차 정책] 장면 알림 기능이 없는 브라우저: 한 장도 넣지 않고 그만둔다(no_api)', async () => {
   const p = planFor({ w: 720, h: 1280, fps: 120, times: null }, span, 'high', 0.25, false);
-  const { st, added } = await run(fake(frameAt(120), { cb: false }), p.list, p, 1/120);
-  assert.equal(st.verify, 'none'); assert.equal(st.why, '장면 알림 기능 없음'); assert.equal(added.length, 8); assert.equal(st.verified, 0);
+  const v = fake(frameAt(120), { cb: false }), added = [];
+  await assert.rejects(seekSave(p.list, p, { v, sd: 1/120, check(){}, seek: (T, ok, w) => seekShown(v, T, ok, w, v.io), draw(){}, add: async (ot, od) => { added.push([ot, od]); } }),
+    e => e.code === 'verify' && e.reason === 'no_api' && e.detail.verify === 'none' && e.detail.k === 0 && e.detail.verified === 0);
+  assert.equal(added.length, 0); assert.equal(v.seeks.length, 0, '확인할 수 없는 방식으로는 넘기지도 않는다');
 });
-test('기능은 있지만 멈춘 화면에서는 알림을 주지 않는 브라우저: 확인 불가로 기록하고 넘긴다(틀린 시각을 주는 경우와 가린다)', async () => {
+test('[4차 정책] 기능은 있지만 알림이 한 번도 오지 않는 브라우저: 세 번 넘겨 보고 그만둔다(no_callback). 틀린 시각을 주는 경우(mismatch)와 가린다', async () => {
   const p = planFor({ w: 720, h: 1280, fps: 120, times: null }, span, 'high', 0.25, false);
-  const { st, added } = await run(fake(() => null), p.list, p, 1/120);
-  assert.equal(st.verify, 'none'); assert.equal(st.why, '장면 알림이 오지 않음'); assert.equal(added.length, 8); assert.equal(st.dups, 0);
+  const v = fake(() => null), added = [];
+  await assert.rejects(seekSave(p.list, p, { v, sd: 1/120, check(){}, seek: (T, ok, w) => seekShown(v, T, ok, w, v.io), draw(){}, add: async (ot, od) => { added.push([ot, od]); } }),
+    e => e.code === 'verify' && e.reason === 'no_callback' && e.detail.k === 0);
+  assert.equal(added.length, 0); assert.equal(v.seeks.length, 3, '서로 다른 장면으로 세 번만 넘겨 본다(끝없이 되풀이하지 않는다)');
+  const v2 = fake(() => 0); v2.always = true;
+  await assert.rejects(seekSave(p.list, p, { v: v2, sd: 1/120, check(){}, seek: (T, ok, w) => seekShown(v2, T, ok, w, v2.io), draw(){}, add: async () => {} }), e => e.code === 'verify' && e.reason === 'mismatch');
+});
+// 원본 fps 를 모를 때(느슨한 확인) 장면 시각이 멈추는 경우
+const weakPlan = sec => planFor({ w: 720, h: 1280, fps: null, times: null }, { a: 0, n: Math.ceil(30*sec), step: 1/30, b: sec }, 'high', 0.5, false);
+const weakRun = async (report, sec = 2) => { const p = weakPlan(sec), v = fake(report), added = []; const st = await seekSave(p.list, p, { v, sd: 0, check(){}, seek: (T, ok, w) => seekShown(v, T, ok, w, v.io), draw(){}, add: async (ot, od) => { added.push([ot, od]); } }); return { p, st, added }; };
+test('[4차] fps 모름: 30fps 로 오던 장면 시각이 0.2초 동안 멈추면 다시 넘겨 확인하고, 그래도 같으면 그만둔다(stall)', async () => {
+  const f = frameAt(30);
+  const p = weakPlan(2), v = fake(t => t >= 0.5 && t < 0.7 ? 0.5 : f(t)), added = [];
+  let err = null;
+  try{ await seekSave(p.list, p, { v, sd: 0, check(){}, seek: (T, ok, w) => seekShown(v, T, ok, w, v.io), draw(){}, add: async (ot, od) => { added.push([ot, od]); } }); }catch(e){ err = e; }
+  assert.ok(err && err.code === 'verify' && err.reason === 'stall', '멈춤으로 그만둬야 한다');
+  assert.equal(err.detail.fails[0].tries, 3, '세 번 다시 넘겨 확인한 뒤에 그만둔다');
+  assert.ok(err.detail.fails[0].i >= 17 && err.detail.fails[0].i <= 19, '멈춘 지 서너 칸 안에 알아챈다: ' + err.detail.fails[0].i);
+});
+test('[4차] fps 모름: 장면이 한두 개 빠진 30fps 영상(같은 장면이 2~3칸)은 멈춤으로 보지 않는다. 겹친 장면만 빼고 길이를 지킨다', async () => {
+  const f = frameAt(30);
+  const { p, st, added } = await weakRun(t => t >= 0.5 && t < 0.5 + 2/30 - 1e-9 ? 0.5 : (t >= 1.0 && t < 1.1 - 1e-9 ? 1.0 : f(t)));
+  assert.equal(st.verify, 'weak'); assert.equal(st.dups, 3); assert.equal(added.length, p.list.length - 3);
+  assert.ok(Math.abs(added.at(-1)[0] + added.at(-1)[1] - p.seconds) < 1e-9);
+});
+test('[4차] fps 모름: 처음부터 10fps 인 영상(같은 장면이 늘 3칸)은 정상이다', async () => {
+  const { p, st, added } = await weakRun(frameAt(10), 1);
+  assert.equal(st.dups, 20); assert.equal(added.length, 10); assert.ok(Math.abs(added.at(-1)[0] + added.at(-1)[1] - p.seconds) < 1e-9);
 });
 test('한 장면 늦게 올라오는 브라우저(앞 장면이 그대로 보임): 다시 넘겨서 맞으면 넣고, 다시 넘긴 횟수를 기록한다', async () => {
   const p = planFor({ w: 720, h: 1280, fps: 120, times: times(120, 8), trust: true }, span, 'high', 0.25, false);

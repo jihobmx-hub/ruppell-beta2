@@ -64,11 +64,20 @@ test('라이더를 골랐고 영상에 자전거 탄 사람이 둘 이상 보였
   assert.equal(r.out.slice(0, 12).filter(Boolean).length, 12, '고른 선수는 그대로');
   assert.equal(r.out.slice(42).filter(Boolean).length, 0, '다른 선수 구간에 선을 그림');
 });
-test('라이더를 골랐고 자전거 탄 사람이 한 명뿐인 영상이면, 오래 놓쳤다 다시 잡힌 구간도 예전처럼 그린다(혼자 타는 영상)', () => {
+// 4차(2026-12-16) 기대값 변경. 바꾸기 전: "라이더를 골랐고 자전거 탄 사람이 한 명뿐인 영상이면, 오래 놓쳤다 다시 잡힌 구간도 예전처럼 그린다" → 뒤 구간 12장 그림.
+// 바꾼 뒤: 뒤 구간 0장. 이유: 직접 고른 경우 "앞뒤에 한 명씩만 보였다"는 같은 선수라는 근거가 아니다(앞 선수가 나가고 다른 선수가 들어와도 같다) → 이어지지 않으면 그리지 않는다.
+//   혼자 찍힌 영상은 고르지 않으면(자동) 예전처럼 모두 그린다(아래 검사).
+test('[4차 정책] 라이더를 직접 골랐으면, 오래 놓쳤다 다시 잡힌(이어지지 않는) 구간은 한 명뿐인 영상처럼 보여도 그리지 않는다', () => {
   const A = Array.from({ length: 12 }, (_, i) => fr(100 + i*5)), gap = Array(30).fill(null), B = Array.from({ length: 12 }, () => fr(1500));
   const r = run([...A, ...gap, ...B], 3);
-  assert.equal(r.out.slice(42).filter(Boolean).length, 12);
-  assert.notEqual(r.tid[11], r.tid[42], '그래도 둘 사이를 섞거나 잇지는 않는다');
+  assert.equal(r.out.slice(0, 12).filter(Boolean).length, 12, '고른 선수는 그대로');
+  assert.equal(r.out.slice(42).filter(Boolean).length, 0, '이어지지 않는 구간은 숨긴다');
+});
+test('[4차] 고르지 않았으면(자동) 같은 영상의 두 구간을 모두 그리되, 둘 사이를 섞거나 잇지 않는다', () => {
+  const A = Array.from({ length: 12 }, (_, i) => fr(100 + i*5)), gap = Array(30).fill(null), B = Array.from({ length: 12 }, () => fr(1500));
+  const r = run([...A, ...gap, ...B], -1);
+  assert.equal(r.out.slice(0, 12).filter(Boolean).length, 12); assert.equal(r.out.slice(42).filter(Boolean).length, 12);
+  assert.notEqual(r.tid[11], r.tid[42]);
 });
 test('고른 선수와 이어지는 구간(짧게 놓친 뒤 속도대로 나타남)은 둘 이상 보이는 영상에서도 남긴다', () => {
   const A = Array.from({ length: 12 }, (_, i) => fr(100 + i*20, { riders: 2 })), gap = Array(12).fill(null), B = Array.from({ length: 12 }, (_, i) => fr(100 + (24 + i)*20, { riders: 2, pair: false }));
@@ -101,14 +110,16 @@ test('3차: 이웃한 장면이라도 크기가 1.6배 넘게 달라지면 이�
   const t = [P3(100), P3(100), P3(130, 230), P3(130, 230)];
   assert.equal(buildSegs(t).length, 2); assert.deepEqual(trackIds(t), [0, 0, 1, 1]);
 });
-test('3차: 라이더를 골랐을 때 — 한 명만 확인된 영상(riders=1)의 떨어진 구간은 남기되 잇지 않는다. 확인 안 됐으면(riders=0) 숨긴다. 둘 이상 보였으면 숨긴다', () => {
+// 4차(2026-12-16) 기대값 변경. 바꾸기 전 첫 줄: '둘 다 한 명만 확인' → [true, true, false, true, true] (뒤 구간을 남김). 바꾼 뒤: [true, true, false, false, false].
+//   이유는 위 [4차 정책] 검사와 같다. 나머지 세 줄(숨김)은 그대로다.
+test('3차→4차: 라이더를 골랐을 때 — 떨어진 구간은 한 명만 확인됐어도(riders=1) 숨긴다. 확인 안 됐을 때·둘 이상 보였을 때도 숨긴다', () => {
   const keep = (t) => { const s = buildSegs(t); chooseSegs(s, 0, t); return t.map((p, i) => !!p && s.some(g => g.keep && i >= g.a && i <= g.b)); };
-  assert.deepEqual(keep([P3(100, 100, 1), P3(100, 100, 0), null, P3(800, 100, 1), P3(800, 100, 0)]), [true, true, false, true, true], '둘 다 한 명만 확인');
+  assert.deepEqual(keep([P3(100, 100, 1), P3(100, 100, 0), null, P3(800, 100, 1), P3(800, 100, 0)]), [true, true, false, false, false], '둘 다 한 명만 확인(그래도 같은 선수라는 근거는 아니다)');
   assert.deepEqual(keep([P3(100, 100, 1), P3(100), null, P3(800), P3(800)]), [true, true, false, false, false], '뒤 구간은 확인 안 됨');
   assert.deepEqual(keep([P3(100), P3(100), null, P3(800, 100, 1), P3(800)]), [true, true, false, false, false], '고른 구간이 확인 안 됨');
   assert.deepEqual(keep([P3(100, 100, 1), P3(100), null, P3(800, 100, 2), P3(800, 100, 1)]), [true, true, false, false, false], '둘 이상 보인 영상');
   const t = [P3(100, 100, 1), P3(100, 100, 1), null, P3(800, 100, 1), P3(800, 100, 1)]; fillGaps(t);
-  assert.equal(t[2], null, '남긴 구간 사이도 메우지 않는다');
+  assert.equal(t[2], null, '떨어진 구간 사이는 메우지 않는다');
 });
 test('3차: 고친 자세(고스트 교정)는 같은 추적 대상의 장면에만 쓴다', () => {
   const tid = [0, 0, 0, -1, 1, 1, 1];
