@@ -5,7 +5,8 @@
     <p class="safe">신청해도 바로 결제되지 않습니다. 헤드 코치가 연락해 결제와 영상 보내는 방법을 안내합니다.</p>
   </div></div>
   <section class="sec" style="padding-top:24px"><div class="in">
-    <form class="ap" id="f-on" novalidate>
+    <form class="ap" id="f-on" novalidate method="dialog" onsubmit="return false">
+      <p class="safe prev">미리보기 화면입니다. 이 신청서는 보내도 접수되지 않습니다. 실제 이름과 연락처를 적지 않아도 됩니다. <button type="button" data-example>예시로 채우기</button></p>
       <fieldset><legend>원하는 상품</legend><div class="pk">
         <label><input id="n-p4" type="radio" name="product" value="1개월" required><b>1개월 매일 코칭</b><i>{{온라인_1개월}}원</i></label>
         <label><input id="n-p3" type="radio" name="product" value="5건"><b>5건 묶음</b><i>{{온라인_5건}}원</i></label>
@@ -33,7 +34,7 @@
       <label class="check"><input id="n-safe" type="checkbox" required><span>연습은 보호 장비를 착용하고 안전한 곳에서 하겠습니다.</span></label>
       <label class="check"><input id="n-agree" type="checkbox" required><span>상담 연락을 위해 이름과 연락처를 수집하는 데 동의합니다.</span></label>
       <button class="btn full" type="submit">신청서 보내기</button>
-      <p class="hint">보내면 헤드 코치가 확인한 뒤 연락드립니다.</p>
+      <p class="hint">미리보기라서 보내도 접수되지 않습니다.</p>
     </form>
     <div class="done" hidden><b>시안 화면입니다</b><p>지금은 실제로 접수되지 않았습니다. 정식으로 만들 때 지금 쓰는 신청 시트에 연결합니다.</p><a class="btn" href="#home">처음 화면으로</a></div>
   </div></section>

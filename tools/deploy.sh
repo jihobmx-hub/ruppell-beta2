@@ -2,70 +2,93 @@
 # 안전하게 올리기. 기본은 "점검만" 하고 올리지 않는다. 점검을 다 통과했을 때만, 그리고 --go 를 붙였을 때만 올린다.
 #   bash tools/deploy.sh          점검만(아무것도 올리지 않는다)
 #   bash tools/deploy.sh --go     점검을 통과하면 main 을 깃허브에 올린다(1~5분 뒤 사이트 반영)
-# 이 스크립트는 파일을 대신 커밋하지 않는다(git add -A 를 쓰지 않는다). 올릴 것은 먼저 직접 커밋해 둔다.
-#   → 실수로 영상·비밀 파일·작업 중인 파일이 같이 올라가는 일을 막는다.
-# 영상 분석(video/)을 고쳤으면 실제 영상 테스트도 돌려야 한다:  RUPPELL_TEST_VIDEO='C:/경로/영상.mp4' bash tools/deploy.sh
-set -euo pipefail
-cd "$(dirname "$0")/.."
+# 이 스크립트는 파일을 대신 커밋하지 않고(git add -A 를 쓰지 않는다), 작업 폴더의 파일을 git 으로 되돌리지도 않는다.
+#   → 실수로 영상·비밀 파일·작업 중인 파일이 같이 올라가거나, 고치던 파일이 사라지는 일을 막는다.
+# 영상 분석(video/)을 고쳤으면 실제 영상 테스트가 필요하다:  RUPPELL_TEST_VIDEO='C:/경로/영상.mp4' bash tools/deploy.sh
+#   점검만 할 때는 SKIP_VIDEO_TEST=1 로 건너뛸 수 있지만, --go(실제 올리기)에서는 건너뛸 수 없다.
+set -uo pipefail          # 명령이 실패하면 아래에서 하나씩 직접 확인하고 이유를 알린다(set -e 로 말없이 끝내지 않는다)
+cd "$(dirname "$0")/.." || { echo "저장소 폴더로 가지 못했습니다."; exit 1; }
 GO=0; [ "${1:-}" = "--go" ] && GO=1
 n=0; ok(){ n=$((n+1)); echo "  [$n] 통과: $1"; }
+keep=""                    # 만들기 검사 동안 index.html 을 따로 떠 두는 곳
+cleanup(){ if [ -n "$keep" ] && [ -f "$keep" ]; then cp "$keep" index.html; rm -f "${keep:?}"; fi; }   # 어떻게 끝나든 index.html 을 처음 그대로 돌려놓는다
+trap cleanup EXIT
 stop(){ echo; echo "멈췄습니다: $1"; echo "아무것도 올리지 않았습니다."; exit 1; }
+G(){ git -c core.quotepath=off "$@"; }                      # 한글 파일 이름을 \353\243\250 처럼 바꾸지 않고 그대로 다룬다
 
 echo "== 올리기 전 점검 =="
-branch="$(git branch --show-current)"
+G rev-parse --git-dir >/dev/null 2>&1 || stop "git 저장소가 아닙니다."
+branch="$(G branch --show-current)" || stop "지금 브랜치를 알 수 없습니다."
 if [ "$branch" != "main" ]; then
   [ "$GO" = 1 ] && stop "지금 브랜치가 main 이 아닙니다($branch). 올리기는 main 에서만 합니다."
   echo "  (알림) 지금 브랜치는 $branch 입니다. 점검만 합니다."
 else ok "main 브랜치"; fi
 
-[ -z "$(git status --porcelain)" ] || { git status --short | head -10; stop "커밋하지 않은 변경이 있습니다. 올릴 것은 커밋하고, 아닌 것은 치운 뒤 다시 해 주세요."; }
+dirty="$(G status --porcelain)" || stop "git 상태를 읽지 못했습니다."
+[ -z "$dirty" ] || { echo "$dirty" | head -10; stop "커밋하지 않은 변경이 있습니다. 올릴 것은 커밋하고, 아닌 것은 치운 뒤 다시 해 주세요."; }
 ok "커밋하지 않은 변경 없음"
 
-git fetch -q origin
-behind="$(git rev-list --count HEAD..origin/main)"
+G fetch -q origin || stop "깃허브에서 최신 내용을 받지 못했습니다(인터넷 연결·로그인을 확인해 주세요)."
+G rev-parse -q --verify origin/main >/dev/null || stop "깃허브의 main 을 찾지 못했습니다."
+behind="$(G rev-list --count HEAD..origin/main)" || stop "깃허브와 비교하지 못했습니다."
 [ "$behind" = "0" ] || stop "깃허브에 팀원이 올린 것이 $behind 개 있습니다. 먼저 받아 주세요(git pull --rebase). 겹치면 Claude 에게 '충돌 풀어 줘'."
 ok "깃허브의 최신 내용 위에서 작업함"
 
-# 올라가면 안 되는 파일(공개 저장소): 영상, 비밀 설정, 설치 폴더
-bad="$(git ls-files | grep -iE '\.(mp4|mov|m4v|avi|mkv|webm)$|(^|/)\.env|(^|/)node_modules/|\.pem$|\.key$' || true)"
-[ -z "$bad" ] || { echo "$bad" | head; stop "올라가면 안 되는 파일이 저장소에 들어 있습니다(영상·비밀 파일)."; }
-big="$(git ls-files -z | xargs -0 -I{} sh -c 'f="{}"; [ -f "$f" ] && [ "$(wc -c < "$f")" -gt 99000000 ] && echo "$f" || true')"
+# 올라가면 안 되는 파일(공개 저장소): 영상, 비밀 설정, 설치 폴더, 99MB 넘는 파일. 파일 이름에 빈칸·따옴표·한글이 있어도 하나씩 정확히 본다(-z).
+bad=""; big=""
+while IFS= read -r -d '' f; do
+  case "$(printf '%s' "$f" | tr 'A-Z' 'a-z')" in
+    *.mp4|*.mov|*.m4v|*.avi|*.mkv|*.webm|*.pem|*.key|*.p12|*.pfx|.env|.env.*|*/.env|*/.env.*|node_modules/*|*/node_modules/*) bad="$bad"$'\n'"  $f";;
+  esac
+  if [ -f "$f" ]; then sz="$(wc -c < "$f")" || stop "파일 크기를 읽지 못했습니다: $f"; [ "$sz" -le 99000000 ] || big="$big"$'\n'"  $f"; fi
+done < <(G ls-files -z)
+[ -z "$bad" ] || { echo "$bad" | head -12; stop "올라가면 안 되는 파일이 저장소에 들어 있습니다(영상·비밀 파일)."; }
 [ -z "$big" ] || { echo "$big"; stop "99MB 를 넘는 파일이 있습니다(GitHub 는 100MB 를 넘는 파일을 받지 않습니다)."; }
 ok "영상·비밀 파일·너무 큰 파일 없음"
 
-# 비밀 키 모양(구글 API 키, sk- 키, 개인 키, 로그인 토큰)
-hit="$(git grep -nIE 'AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{24,}|-----BEGIN [A-Z ]*PRIVATE KEY|eyJhbGciOi[A-Za-z0-9_-]{20,}' -- . ':!tools/deploy.sh' | cut -c1-80 || true)"
-[ -z "$hit" ] || { echo "$hit" | head; stop "비밀 키처럼 보이는 글자가 있습니다. 지운 뒤 다시 해 주세요(이미 올린 적이 있으면 그 키는 새로 발급)."; }
+# 비밀 키 모양(구글 API 키, sk- 키, 개인 키, 로그인 토큰). 찾은 글자는 화면에 찍지 않고 파일과 줄 번호만 알린다(기록에 키가 남지 않게).
+hit="$(G grep -nIE 'AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{24,}|-----BEGIN [A-Z ]*PRIVATE KEY|eyJhbGciOi[A-Za-z0-9_-]{20,}' -- . ':!tools/deploy.sh' | cut -d: -f1,2)"
+rc=("${PIPESTATUS[@]}"); [ "${rc[0]}" -le 1 ] || stop "비밀 키 검사를 하지 못했습니다(git grep 오류)."
+[ -z "$hit" ] || { echo "$hit" | head -10 | sed 's/^/  /'; stop "위 파일·줄에 비밀 키처럼 보이는 글자가 있습니다. 지운 뒤 다시 해 주세요(이미 올린 적이 있으면 그 키는 새로 발급)."; }
 ok "비밀 키 모양 없음"
 
-bash build.sh >/dev/null || stop "홈페이지 만들기(build.sh)가 실패했습니다."
-git diff --quiet -- index.html || { git checkout -- index.html; stop "index.html 이 src 와 다릅니다. bash build.sh 를 돌리고 index.html 을 같이 커밋해 주세요."; }
+# index.html 이 src 에서 만든 것과 같은가. index.html 을 따로 떠 두고 만들어 본 뒤, 끝나면 떠 둔 것으로 돌려놓는다(git 으로 되돌리지 않는다).
+keep="$(mktemp)" || stop "임시 파일을 만들지 못했습니다."
+cp index.html "$keep" || stop "index.html 을 읽지 못했습니다."
+bash build.sh >/dev/null || stop "홈페이지 만들기(build.sh)가 실패했습니다. bash build.sh 를 직접 돌려 이유를 확인해 주세요."
+cmp -s index.html "$keep" || stop "index.html 이 src 와 다릅니다. bash build.sh 를 돌리고 index.html 을 같이 커밋해 주세요. (index.html 은 처음 그대로 돌려놓았습니다)"
+cleanup; keep=""
 ok "index.html 이 src 에서 만든 것과 같음"
 
 echo "  테스트를 돌립니다(약 2분)…"
-npm test > .deploy-test.log 2>&1 || { tail -25 .deploy-test.log; stop "테스트가 실패했습니다(전체 기록: .deploy-test.log)."; }
-ok "테스트 통과: $(grep -E 'ℹ pass|passed' .deploy-test.log | tr -s ' ' | tr '\n' ' ')"
+npm test > .deploy-test.log 2>&1 || { grep -E '^\s+(x|✘)|failed|✖' .deploy-test.log | head -20; stop "테스트가 실패했습니다(전체 기록: .deploy-test.log)."; }
+sum="$(grep -E 'ℹ pass|ℹ fail| passed| failed' .deploy-test.log | tr -s ' ' | tr '\n' ' ')"
+case "$sum" in *passed*) ;; *) stop "테스트 결과를 확인하지 못했습니다(전체 기록: .deploy-test.log).";; esac
+ok "테스트 통과: $sum"
 
-if ! git diff --quiet origin/main HEAD -- video/; then
+if ! G diff --quiet origin/main HEAD -- video/; then
   if [ -n "${RUPPELL_TEST_VIDEO:-}" ] && [ -f "$RUPPELL_TEST_VIDEO" ]; then
-    echo "  영상 분석이 바뀌어 실제 영상 테스트를 돌립니다(약 10분)…"
-    npm run test:video > .deploy-video.log 2>&1 || { tail -25 .deploy-video.log; stop "실제 영상 테스트가 실패했습니다(전체 기록: .deploy-video.log)."; }
-    ok "실제 영상 테스트 통과: $(grep -E 'passed' .deploy-video.log | tr -s ' ')"
-  elif [ "${SKIP_VIDEO_TEST:-}" = "1" ]; then echo "  (경고) 영상 분석이 바뀌었는데 실제 영상 테스트를 건너뛰었습니다(SKIP_VIDEO_TEST=1)."
+    echo "  영상 분석이 바뀌어 실제 영상 테스트를 돌립니다(약 15분)…"
+    npm run test:video > .deploy-video.log 2>&1 || { grep -E '^\s+(x|✘)|failed' .deploy-video.log | head -20; stop "실제 영상 테스트가 실패했습니다(전체 기록: .deploy-video.log)."; }
+    vsum="$(grep -E ' passed| failed| skipped' .deploy-video.log | tr -s ' ' | tr '\n' ' ')"
+    case "$vsum" in *skipped*|*failed*) stop "실제 영상 테스트가 건너뛰어졌거나 실패했습니다: $vsum";; *passed*) ;; *) stop "실제 영상 테스트 결과를 확인하지 못했습니다(전체 기록: .deploy-video.log).";; esac
+    ok "실제 영상 테스트 통과: $vsum"
+  elif [ "$GO" = 1 ]; then stop "영상 분석(video/)이 바뀌었습니다. 올리려면 실제 영상 테스트가 꼭 필요합니다(건너뛸 수 없습니다): RUPPELL_TEST_VIDEO='C:/경로/영상.mp4' bash tools/deploy.sh --go"
+  elif [ "${SKIP_VIDEO_TEST:-}" = "1" ]; then echo "  (경고) 영상 분석이 바뀌었는데 실제 영상 테스트를 건너뛰었습니다. 점검만 할 때의 일이고, 올릴 때(--go)는 건너뛸 수 없습니다."
   else stop "영상 분석(video/)이 바뀌었습니다. 실제 영상 테스트가 필요합니다: RUPPELL_TEST_VIDEO='C:/경로/영상.mp4' bash tools/deploy.sh"; fi
 else ok "영상 분석은 바뀌지 않음(실제 영상 테스트 생략)"; fi
 
 echo; echo "== 올라갈 내용 (깃허브 → 지금) =="
-git log --oneline origin/main..HEAD | sed 's/^/  /'
-git diff --stat origin/main HEAD | tail -1 | sed 's/^/  /'
-[ -n "$(git log --oneline origin/main..HEAD)" ] || { echo "  올릴 것이 없습니다."; exit 0; }
+G log --oneline origin/main..HEAD | sed 's/^/  /'
+G diff --stat origin/main HEAD | tail -1 | sed 's/^/  /'
+[ -n "$(G log --oneline origin/main..HEAD)" ] || { echo "  올릴 것이 없습니다."; exit 0; }
 
 if [ "$GO" != 1 ]; then echo; echo "점검을 모두 통과했습니다. 올리지는 않았습니다. 올리려면: bash tools/deploy.sh --go"; exit 0; fi
 
 tag="before-deploy-$(date +%Y%m%d-%H%M%S)"
-git tag "$tag" origin/main            # 되돌릴 지점: 올리기 직전의 사이트
-git push -q origin main
-git push -q origin "$tag"
+G tag "$tag" origin/main || stop "되돌릴 지점(태그)을 만들지 못했습니다."     # 되돌릴 지점: 올리기 직전의 사이트
+G push -q origin main || { G tag -d "$tag" >/dev/null 2>&1; stop "깃허브에 올리지 못했습니다(인터넷 연결·로그인을 확인해 주세요)."; }
+G push -q origin "$tag" || echo "  (알림) 되돌릴 지점 태그 $tag 는 이 컴퓨터에만 있습니다(깃허브에 올리지 못했습니다)."
 echo; echo "올렸습니다. 1~5분 뒤 사이트에 반영됩니다. 실제 주소에서 PC·폰으로 확인해 주세요."
 echo "문제가 생기면 되돌리기(기록을 지우지 않고 되돌리는 커밋을 만든다):"
 echo "  git revert --no-edit $tag..HEAD && bash tools/deploy.sh --go"

@@ -25,7 +25,7 @@
     else window.scrollTo(0,0);
     if(v==="apply-offline"||v==="apply-online"){
       var f=$("#v-"+v+" form.ap");
-      if(f.hidden){f.reset(); f.hidden=false; f.nextElementSibling.hidden=true; $("#kid").hidden=true; if(v==="apply-offline") fillClass();}
+      if(f.hidden){f.reset(); f.hidden=false; f.nextElementSibling.hidden=true; kidSync(); if(v==="apply-offline") fillClass();}
       prefill(v);
     }
     if(v==="offline") equalize();
@@ -118,15 +118,29 @@
   }
 
   /* 온라인 신청서: 자녀를 고르면 아이 칸이 열립니다 */
-  $$("input[name=target]").forEach(function(r){
-    r.addEventListener("change",function(){
-      var kid=$("input[name=target]:checked").value==="자녀";
-      $("#kid").hidden=!kid; $("#n-cname").required=kid; $("#n-cage").required=kid;
-    });
-  });
+  /* 아이 칸은 보일 때만 필수이고, 숨어 있을 때는 꺼 둡니다(숨은 칸이 필수로 남으면 신청서가 넘어가지 않습니다) */
+  function kidSync(){
+    var r=$("input[name=target]:checked"), kid=!!r&&r.value==="자녀";
+    $("#kid").hidden=!kid;
+    ["#n-cname","#n-cage"].forEach(function(q){var e=$(q); e.required=kid; e.disabled=!kid;});
+  }
+  $$("input[name=target]").forEach(function(r){r.addEventListener("change",kidSync);});
+  kidSync();
   $$("input[name=product]").forEach(function(r){r.addEventListener("change",function(){$("#p-err").hidden=true;});});
 
-  /* 신청서 보내기 (시안: 실제로 보내지 않습니다) */
+  /* 미리보기: 실제 이름·연락처 없이 예시로 채워 끝까지 눌러 볼 수 있게 합니다 */
+  $$("[data-example]").forEach(function(b){b.addEventListener("click",function(){
+    var set=function(q,v){var e=$(q); if(e) e.value=v;}, chk=function(q){var e=$(q); if(e) e.checked=true;};
+    if(b.closest("form").id==="f-off"){
+      d.value="BMX 프리스타일"; fillClass(); c.selectedIndex=1; summary();
+      set("#o-child","김루펠"); set("#o-age","9"); set("#o-parent","김보호"); set("#o-phone","010-0000-0000"); chk("#o-agree");
+    }else{
+      chk("#n-p0"); $("#p-err").hidden=true; chk("#n-t1"); kidSync();
+      set("#n-bike","BMX 프리스타일"); set("#n-name","김루펠"); set("#n-phone","010-0000-0000"); chk("#n-safe"); chk("#n-agree");
+    }
+  });});
+
+  /* 신청서 보내기 (시안: 실제로 보내지 않습니다. form 의 method="dialog" 와 onsubmit="return false" 는 이 스크립트가 멈춰도 적은 내용이 주소나 요청에 실리지 않게 하는 안전장치입니다) */
   $$("form.ap").forEach(function(f){
     f.addEventListener("submit",function(e){
       e.preventDefault();
@@ -158,5 +172,21 @@
   document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&!side.hidden){ sClose(); mb.focus(); } });
 })();
 
-/* 현재 인원: 기존 신청 시트의 확인된 인원을 불러옵니다(실패하면 적어 둔 숫자 그대로). */
-(function(){try{fetch("{{설정_현재인원_주소}}").then(function(r){return r.json()}).then(function(d){if(!d||!d.counts)return;document.querySelectorAll("[data-now]").forEach(function(e){var n=d.counts[e.getAttribute("data-now")];if(typeof n==="number"&&n>=0&&n<100&&Math.floor(n)===n)e.textContent=n+"명"})}).catch(function(){})}catch(e){}})();
+/* 현재 인원: 신청 시트에서 확인된 숫자만 보여 줍니다.
+   - 응답이 정상(HTTP 200대)이고 ok 가 true 이며, 그 반의 값이 0~99 의 정수일 때만 "○명".
+   - 조회가 실패했거나(8초 안에 답이 없음 포함), 시트에 그 반의 값이 없거나, 값이 이상하면 숫자를 지어내지 않고 "문의".
+   실제 0명과 확인하지 못한 것을 가리기 위해, 화면에 미리 적어 두는 글도 숫자가 아니라 "문의"입니다. */
+(function(){
+  var els=[].slice.call(document.querySelectorAll("[data-now]")), done=false;
+  function show(c){
+    if(done) return; done=true;
+    els.forEach(function(e){var n=c?c[e.getAttribute("data-now")]:null; e.textContent=(typeof n==="number"&&n>=0&&n<100&&Math.floor(n)===n)?n+"명":"문의";});
+  }
+  try{
+    els.forEach(function(e){e.textContent="확인 중";});
+    setTimeout(function(){show(null);},8000);
+    fetch("{{설정_현재인원_주소}}").then(function(r){if(!r.ok) throw new Error("http "+r.status); return r.json();})
+      .then(function(d){show(d&&d.ok===true&&d.counts&&typeof d.counts==="object"?d.counts:null);})
+      .catch(function(){show(null);});
+  }catch(e){show(null);}
+})();

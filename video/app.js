@@ -1,6 +1,7 @@
 // RUPPELL VIDEO SYSTEM. 구조와 고칠 때 주의할 점은 저장소의 CLAUDE.md · ARCHITECTURE.md 를 먼저 읽는다.
 import { SAVE_Q, SAVE_MAX_MB, settle } from './save-plan.js';
 import { DKEYS, angd, mixD } from './fix-math.js';
+import { CORE, KEY, coreBox, agree, lerpLm, buildSegs, chooseSegs, fillGaps, trackIds, smoothOut, joined, countRiders } from './track-math.js';
 const $ = id => document.getElementById(id);
 const video = $('vid'), pic = $('pic'), cv = $('cv');
 let ctx = cv.getContext('2d');   // 선을 그리는 곳. 고스트 영상 저장 때만 잠깐 저장용 캔버스로 바꿔 끼운다
@@ -178,6 +179,7 @@ async function init(signal){
     catch(e){ return await Cls.createFromOptions(vision, { ...opts, baseOptions:{ ...opts.baseOptions, delegate:'CPU' } }); }
   };
   try{
+    if(detector){ try{ detector.close(); }catch(e){} detector = null; }      // 다시 열 때는 앞의 것을 닫고 연다(모델을 바꾸거나 다시 시도할 때 쌓이지 않게)
     detector = await make(ObjectDetector, { baseOptions:{ modelAssetBuffer: new Uint8Array(det.buf) }, runningMode:'IMAGE', scoreThreshold:0.25, maxResults:10, categoryAllowlist:['person','bicycle'] });
   }catch(e){ throw Object.assign(new Error('device'), { cause: e }); }
   stop();
@@ -282,7 +284,7 @@ function load(file){
   if(!file) return;
   if(!/^(video|image)\//.test(file.type) && !/\.(mp4|mov|m4v|webm|jpe?g|png|webp|heic)$/i.test(file.name || '')){ msg('영상이나 사진 파일만 넣을 수 있습니다. mp4 또는 mov 영상을 넣어 주세요.'); return; }
   if(saving) saveStop = true;                              // 저장하는 중에 다른 파일을 넣으면 저장을 그만둔다
-  window.__lerrShort = ''; window.__lerr = ''; $('saveT').textContent = SAVE_TEXT; srcInfo = null;   // 앞 영상의 오류 문구·저장 안내·원본 정보는 지운다
+  window.__lerrShort = ''; window.__lerr = ''; $('saveT').textContent = SAVE_TEXT; dropSrc();   // 앞 영상의 오류 문구·저장 안내·원본 정보는 지운다
   startEngine();   // 분석 도구는 여기서 처음 받는다(이미 받았으면 아무 일도 하지 않는다)
   if(file.type.startsWith('image/')) return loadImage(URL.createObjectURL(file), true);
   img = null; if(imgUrl){ URL.revokeObjectURL(imgUrl); imgUrl = null; }
@@ -294,7 +296,11 @@ function load(file){
   video.load();
 }
 video.addEventListener('loadedmetadata', () => {
-  if(!video.videoWidth) return;
+  if(!video.videoWidth){   // 소리만 읽히고 화면을 풀 수 없는 영상(이 브라우저가 지원하지 않는 방식, 예: PC 의 HEVC). 예전에는 아무 안내 없이 멈춰 있었다
+    if(video.getAttribute('src') && !img) msg('이 영상은 이 브라우저에서 화면을 열 수 없습니다. mp4(H.264) 영상을 넣어 주세요. 아이폰에서 찍은 영상은 아이폰에서 여는 것이 가장 잘 됩니다.');
+    window.__nopic = true; return;
+  }
+  window.__nopic = false;
   if(recovering){   // 굳은 영상을 다시 연 것: 구간·분석 결과·고친 관절은 그대로 두고 보던 자리로 돌아간다
     const r = recovering; recovering = null; video.playbackRate = parseFloat($('speed').value);
     video.currentTime = Math.max(tA, Math.min(T1(), r.t)) + 0.001;
@@ -427,7 +433,6 @@ async function runPose1(c, S, rot, min){
 const MINS = parseFloat(new URLSearchParams(location.search).get('mins') || '0.45');
 
 // 모델의 visibility 값은 엉뚱한 결과에도 1.0 가까이 나오므로 믿지 않는다. 대신 모양과 크기로 걸러 낸다.
-const CORE = [11,12,13,14,15,16,23,24,25,26,27,28], KEY = [11,12,23,24,25,26];
 function sane(lm, t){
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   for(const i of CORE){ const p = lm[i]; if(p.x < x0) x0 = p.x; if(p.x > x1) x1 = p.x; if(p.y < y0) y0 = p.y; if(p.y > y1) y1 = p.y; }
@@ -436,13 +441,6 @@ function sane(lm, t){
   if(dist(mid(lm[11],lm[12]), mid(lm[23],lm[24])) < ext * 0.12) return false;
   if(Math.hypot((x0+x1)/2 - t.x, (y0+y1)/2 - t.y) > t.R * t.cd) return false;
   return true;
-}
-// 두 결과가 같은 자세인지. rel=true 면 위치 이동은 빼고 모양만 비교한다(앞 장면과 비교할 때).
-function agree(a, b, tol, rel){
-  let ox = 0, oy = 0;
-  if(rel){ for(const i of KEY){ ox += (b[i].x - a[i].x); oy += (b[i].y - a[i].y); } ox /= KEY.length; oy /= KEY.length; }
-  let s = 0; for(const i of KEY) s += Math.hypot(a[i].x + ox - b[i].x, a[i].y + oy - b[i].y);
-  return s / KEY.length < tol;
 }
 // 머리 방향(코 - 두 귀의 가운데). 머리 점이 그럴듯할 때만 방향을 돌려준다.
 function gazeVec(lm){
@@ -460,7 +458,6 @@ const SCALES = [1.25, 1.1, 1.45];
 const rmin = () => fs >= 1.9 ? 26 : fs >= 1.3 ? 32 : 40;
 let deep = false, force = false;   // deep: 미리 분석 중(시간을 더 써서 꼼꼼히). force: 멈춰 있어도 재생 중처럼 따라가기
 const SOLO = 0.6, COAST = 6, LOW = 0.38;   // LOW: 앞 장면과 모양이 이어질 때만 받아 주는 낮은 점수   // SOLO: 혼자서도 믿는 점수. COAST: 놓친 뒤에도 움직임을 이어 따라가 보는 장면 수
-const coreBox = lm => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for(const i of CORE){ const p = lm[i]; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } return { x:(x0+x1)/2, y:(y0+y1)/2, ext: Math.max(x1-x0, y1-y0) }; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 async function search(t, playing){ window.__diag = [];
   let rots = [0, Math.PI, Math.PI/2, -Math.PI/2];
@@ -494,7 +491,9 @@ function detectIn(x, y, T){
 }
 const cen = b => ({ x:b.x + b.w/2, y:b.y + b.h/2 });
 let hint = null;   // 감독님(쓰는 사람)이 영상에서 누른 자리(분석용 화면 좌표). 있으면 그 자리의 사람을 라이더로 고른다
+let ridersSeen = 0;   // 가장 최근에 화면을 훑었을 때 본 '자전거 탄 사람' 수(다른 선수가 같이 있는 영상인지 가리는 데 쓴다)
 function pickRider(boxes){
+  ridersSeen = countRiders(boxes);
   let people = boxes.filter(b => b.name === 'person'); const bikes = boxes.filter(b => b.name === 'bicycle');
   if(hint){
     const near = people.map(p => ({ p, d: Math.hypot(cen(p).x - hint.x, cen(p).y - hint.y) / Math.max(p.w, p.h) })).sort((a, b) => a.d - b.d)[0];
@@ -676,7 +675,7 @@ let sel = null;                                         // 직접 고른 라이�
 let tA = 0, tB = 0, trimming = false;                    // 분석할 구간(초)과, 지금 구간을 정하는 중인지
 const T1 = () => tB > 0 ? tB : (video.duration || 0);
 const tick = () => { if(video.duration){ const a = tA, b = T1(); $('seek').value = Math.round((video.currentTime - a) / Math.max(0.01, b - a) * 1000); $('time').textContent = Math.max(0, video.currentTime - a).toFixed(2) + ' / ' + (b - a).toFixed(2) + '초'; } };
-function cancelPre(){ preRun++; pre = null; needPre = false; resetFix(); if(hold){ hold = false; deep = force = false; busy = false; again = false; $('play').textContent = '재생'; } }
+function cancelPre(){ preRun++; pre = null; needPre = false; resetFix(); if(hold){ hold = false; deep = force = false; busy = false; again = false; $('play').textContent = '재생'; if(!saving) keepAwake(false); } }   // 미리 분석을 그만두면 화면 켜 두기도 푼다(예전에는 켜진 채로 남았다)
 function maybePre(){
   if(!needPre || trimming || !ready || img || hold || window.__noauto || !isFinite(video.duration)) return;
   if(new URLSearchParams(location.search).get('pre') === '0'){ needPre = false; return; }
@@ -737,19 +736,20 @@ async function keepAwake(on){
     else if(awake.lock){ const l = awake.lock; awake.lock = null; await l.release(); }
   }catch(e){ awake.lock = null; }
 }
-const lerpLm = (a, b, k) => a.map((p, i) => ({ x: p.x + (b[i].x - p.x)*k, y: p.y + (b[i].y - p.y)*k, v: Math.min(p.v, b[i].v) }));
 async function prepass(){
   const my = ++preRun; pre = null;
   await window.__wait(); if(my !== preRun) return;
   hold = true; busy = true; deep = force = true; video.pause(); stopSmooth(); $('play').textContent = '분석 건너뛰기'; keepAwake(true);
   const A = tA, t0 = performance.now(), n = Math.max(1, Math.floor((T1() - A) / PSTEP)), F = new Array(n).fill(null), B = new Array(n).fill(null);
+  let riders2 = 0;   // 자전거 탄 사람이 둘 이상 보인 장면 수
   const say = k => { msg('영상을 먼저 분석하고 있습니다. ' + Math.round(k*100) + '% · 끝나면 선이 끊기지 않고 재생됩니다.'); };
   const stepAt = async (i, vt) => {
     await seekTo(A + (i + 0.5)*PSTEP); if(my !== preRun) throw new Error('cancel');
     await analyze1({ bmp: video, t: vt }); if(my !== preRun) throw new Error('cancel');
     render(); tick();
     const d = window.__dbg || {};
-    return last && last.lm ? { lm: last.raw, gv: gazeVec(last.raw), pair: !!(d.person && d.bike), det: !!d.det } : null;
+    if(d.det && ridersSeen >= 2) riders2++;
+    return last && last.lm ? { lm: last.raw, gv: gazeVec(last.raw), pair: !!(d.person && d.bike), det: !!d.det, riders: d.det ? ridersSeen : 0 } : null;
   };
   try{
     const iS = sel ? Math.max(0, Math.min(n - 1, Math.round((sel.t - A)/PSTEP - 0.5))) : -1;
@@ -781,53 +781,21 @@ async function prepass(){
       say(0.85 + 0.15*(++done)/gaps); i = Math.max(j, 0);
     }
     const T = F.map((f, i) => f || B[i]);
+    if(riders2 >= 2){ const c = T.find(Boolean); if(c) c.riders = 2; }   // 선이 안 잡힌 장면에서 봤어도 '둘 이상 보인 영상'으로 친다(한 번은 잘못 본 것일 수 있어 두 번 이상일 때)
+    else T.forEach(c => { if(c) c.riders = 0; });
     window.__raw = T.slice();
     // 자전거 없이 잡힌 사람(그림자·구경꾼) 걸러 내기: 이어진 구간마다 '사람+자전거'로 잡힌 적이 있는지 본다.
     // 영상 어딘가에 자전거 탄 사람이 분명히 있을 때만, 자전거가 한 번도 없었고 그 라이더 구간과 이어지지도 않는 구간을 버린다.
-    const segs = []; let cur = null;
-    for(let i = 0; i < n; i++){
-      const c = T[i]; if(!c){ cur = null; continue; }
-      const b = coreBox(c.lm);
-      if(cur && Math.hypot(b.x - cur.ex, b.y - cur.ey) > 1.2*b.ext/0.8) cur = null;   // 자리가 확 바뀌면 다른 사람
-      if(!cur){ cur = { a: i, sx: b.x, sy: b.y, pairs: 0, keep: false }; segs.push(cur); }
-      cur.b = i; cur.ex = b.x; cur.ey = b.y; cur.R = b.ext/0.8; if(c.pair) cur.pairs++;
-    }
-    const root = iS >= 0 ? (segs.find(g => g.a <= iS && iS <= g.b) || segs.find(g => g.a <= iS + 10 && iS - 10 <= g.b)) : null;   // 고른 사람이 들어 있는 구간
-    if(root || segs.some(g => g.pairs >= 3)){
-      segs.forEach(g => g.keep = g === root || g.pairs >= 2);   // 한 번은 우연히 겹칠 수 있어 두 번 이상일 때만 라이더로 본다
-      for(let again2 = true; again2; ){
-        again2 = false;
-        for(const g of segs) if(!g.keep) for(const k of segs) if(k.keep){
-          const after = g.a > k.b, gap = after ? g.a - k.b : k.a - g.b; if(gap < 0 || gap > 20) continue;
-          const d = after ? Math.hypot(g.sx - k.ex, g.sy - k.ey) : Math.hypot(g.ex - k.sx, g.ey - k.sy);
-          const r0 = Math.min(g.R, k.R), r1 = Math.max(g.R, k.R);
-          if(r1 < r0*2.2 && d < (1.5 + 0.4*gap)*r0){ g.keep = true; again2 = true; break; }   // 크기가 비슷하고 자리가 이어질 때만 같은 사람으로 본다
-        }
-      }
-      for(const g of segs) if(!g.keep) for(let i = g.a; i <= g.b; i++) T[i] = null;
-    }
+    const segs = buildSegs(T), root = chooseSegs(segs, iS, T);
+    for(const g of segs) if(!g.keep) for(let i = g.a; i <= g.b; i++) T[i] = null;
     window.__still = dropStill(T, { keep: root ? [root.a, root.b] : null });
+    window.__tid = null; window.__riders2 = riders2;
     window.__segs = segs.map(g => [g.a, g.b, g.pairs, g.keep ? 1 : 0].join('/')).join(' ');
     for(let i = 0; i < n; i++) if(T[i] && !T[i-1] && !T[i+1]) T[i] = null;      // 한 장면만 잡힌 선은 버린다
-    // 짧게 놓친 곳 잇기: 3장면까지는 그냥, 8장면까지는 앞뒤 모양이 비슷할 때만(도는 중이면 잇지 않는다)
-    for(let i = 1; i < n; i++){
-      if(T[i] || !T[i-1]) continue;
-      let e = i; while(e < n && !T[e]) e++;
-      const len = e - i; if(e >= n || len > 8){ i = e; continue; }
-      const a = T[i-1], b = T[e], R = coreBox(a.lm).ext/0.8;
-      if(len <= 3 || agree(a.lm, b.lm, R*0.35, true)) for(let k = i; k < e; k++) T[k] = { lm: lerpLm(a.lm, b.lm, (k - i + 1)/(len + 1)), gv: null, fill: true };
-      i = e;
-    }
-    // 떨림 줄이기(앞뒤 장면과 섞기)와 머리 방향 정하기(앞이나 뒤 장면과 방향이 이어질 때만)
-    const out = T.map((c, i) => {
-      if(!c) return null;
-      const a = T[i-1], b = T[i+1];
-      const lm = (a && b) ? c.lm.map((p, k) => ({ x: p.x*0.5 + (a.lm[k].x + b.lm[k].x)*0.25, y: p.y*0.5 + (a.lm[k].y + b.lm[k].y)*0.25, v: p.v })) : c.lm;
-      const near = q => q && q.gv && c.gv && q.gv.x*c.gv.x + q.gv.y*c.gv.y > 0.8;
-      return { lm, gaze: (near(a) || near(b)) ? c.gv : null };
-    });
+    fillGaps(T);                                   // 짧게 놓친 곳 잇기(track-math.js)
+    const tid = trackIds(T), out = smoothOut(T, tid);   // 떨림 줄이기. 다른 사람끼리는 섞지 않는다
     if(my !== preRun) return;
-    pre = { T: out, n, a: A };
+    pre = { T: out, n, a: A, tid }; window.__tid = tid.join(',');
     window.__pre = { n, ok: out.filter(Boolean).length, fwd: F.filter(Boolean).length, back: B.filter(Boolean).length, fill: T.filter(c => c && c.fill).length, sec: +((performance.now() - t0)/1000).toFixed(1), line: out.map(c => c ? '#' : '.').join(''), sc: T.map(c => !c ? '.' : c.fill ? 'f' : String(Math.min(9, Math.floor((c.lm.score || 0)*10)))).join('') };
   }catch(e){ hint = null; if(my !== preRun) return; console.error(e); window.__aerr = String(e); pre = null; }
   hint = null; if(!saving) keepAwake(false);
@@ -838,7 +806,7 @@ async function prepass(){
 }
 function preAt(t){
   const x = (t - pre.a)/PSTEP - 0.5, i = Math.max(0, Math.min(pre.n - 1, Math.floor(x))), k = Math.max(0, Math.min(1, x - i)), a = pre.T[i], b = pre.T[i+1];
-  if(a && b){
+  if(a && b && joined(pre.tid, i)){                       // 같은 추적 대상일 때만 두 장면 사이를 잇는다(다른 사람 사이에 가짜 자세를 만들지 않는다)
     const out = { lm: lerpLm(a.lm, b.lm, k), gaze: null, tv: t };
     if(a.gaze && b.gaze){ const gx = a.gaze.x + (b.gaze.x - a.gaze.x)*k, gy = a.gaze.y + (b.gaze.y - a.gaze.y)*k, d = Math.hypot(gx, gy) || 1; out.gaze = { x: gx/d, y: gy/d }; }
     else out.gaze = (k < 0.5 ? a : b).gaze;
@@ -904,6 +872,8 @@ function resultAt(td){
   // 앞뒤 장면 어디에서도 못 찾고 한 장면에서만 잡힌 선은 그리지 않는다 (구경꾼 등에 한 번 번쩍이는 선을 막는다)
   if(a.lm && (!b || !b.lm)){ const i = results.indexOf(a), p = results[i-1]; if(!(p && p.lm) && !(b && b.lm)) return { ...a, lm: null, gaze: null }; }
   if(!b || !a.lm || !b.lm || b.tv - a.tv > 0.4) return (td - a.tv < fdur*1.5) ? a : { ...a, lm: null, gaze: null };
+  { const p = coreBox(a.lm), q = coreBox(b.lm), R = Math.min(p.ext, q.ext)/0.8, big = Math.max(p.ext, q.ext)/Math.min(p.ext, q.ext);   // 자리나 크기가 확 다르면 다른 사람이다 → 사이를 잇지 않는다
+    if(Math.hypot(q.x - p.x, q.y - p.y) > 1.2*R*Math.max(1, (b.tv - a.tv)/PSTEP) || big > 1.6) return (td - a.tv < fdur*1.5) ? a : { ...a, lm: null, gaze: null }; }
   const k = (td - a.tv)/(b.tv - a.tv), out = { ...a, lm: a.lm.map((p, i) => lerpP(p, b.lm[i], k)) };
   if(a.gaze && b.gaze){ const x = a.gaze.x + (b.gaze.x - a.gaze.x)*k, y = a.gaze.y + (b.gaze.y - a.gaze.y)*k, d = Math.hypot(x, y) || 1; out.gaze = { x: x/d, y: y/d }; }
   return out;
@@ -1147,8 +1117,8 @@ function dAt(i){
 const idxAt = t => Math.max(0, Math.min(pre.n - 1, Math.round((t - pre.a)/PSTEP - 0.5)));
 function ghostScale(){   // 고스트를 얼마나 띄울지 정하는 크기: 앞뒤 10장면의 몸통 길이 평균(자세가 바뀔 때 고스트가 좌우로 흔들리지 않게)
   if(pre.gs) return pre.gs;
-  const n = pre.n, raw = pre.T.map(c => c ? bodyR(c.lm) : 0), gs = new Array(n).fill(0);
-  for(let i = 0; i < n; i++){ let s = 0, c = 0; for(let j = Math.max(0, i - 10); j <= Math.min(n - 1, i + 10); j++) if(raw[j]){ s += raw[j]; c++; } gs[i] = c ? s/c : 0; }
+  const n = pre.n, raw = pre.T.map(c => c ? bodyR(c.lm) : 0), gs = new Array(n).fill(0), same = (i, j) => !pre.tid || pre.tid[i] === pre.tid[j];   // 다른 추적 대상의 크기와는 평균 내지 않는다
+  for(let i = 0; i < n; i++){ let s = 0, c = 0; for(let j = Math.max(0, i - 10); j <= Math.min(n - 1, i + 10); j++) if(raw[j] && same(i, j)){ s += raw[j]; c++; } gs[i] = c ? s/c : 0; }
   return pre.gs = gs;
 }
 // 고스트 자리(자동): 장면마다 정한다. 옆에서 찍힌 장면이고 뒤쪽(얼굴이 향한 쪽의 반대)에 자리가 있으면 뒤에 따로 세우고,
@@ -1156,7 +1126,7 @@ function ghostScale(){   // 고스트를 얼마나 띄울지 정하는 크기: �
 function ghostOff(){
   if(pre.go) return pre.go;
   const n = pre.n, gs = ghostScale(), W = acv.width, raw = new Array(n).fill(0);
-  const avg = (arr, i, r) => { let s = 0, c = 0; for(let j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) if(pre.T[j]){ s += arr[j]; c++; } return c ? s/c : 0; };
+  const avg = (arr, i, r) => { let s = 0, c = 0; for(let j = Math.max(0, i - r); j <= Math.min(n - 1, i + r); j++) if(pre.T[j] && (!pre.tid || pre.tid[j] === pre.tid[i])){ s += arr[j]; c++; } return c ? s/c : 0; };
   const wide = pre.T.map(c => c ? dist(c.lm[11], c.lm[12]) / bodyR(c.lm) : 0), face = pre.T.map(c => c ? Math.sign(c.lm[0].x - mid(c.lm[11], c.lm[12]).x) : 0);
   for(let i = 0; i < n; i++){
     const c = pre.T[i]; if(!c) continue;
@@ -1172,7 +1142,7 @@ function offAt(i){ const v = $('gPos').value, s = ghostScale()[i]; return v === 
 function ghostLm(i){ const c = pre.T[i]; if(!c) return null; const D = dAt(i); return { lm: D ? applyD(c.lm, D) : c.lm, on: !!D, s: ghostScale()[i], off: offAt(i) }; }
 function ghostAt(t){
   const x = (t - pre.a)/PSTEP - 0.5, i = Math.max(0, Math.min(pre.n - 1, Math.floor(x))), k = Math.max(0, Math.min(1, x - i)), a = ghostLm(i), b = i + 1 < pre.n ? ghostLm(i + 1) : null;
-  if(a && b) return { lm: lerpLm(a.lm, b.lm, k), on: a.on || b.on, s: a.s + (b.s - a.s)*k, off: a.off + (b.off - a.off)*k };
+  if(a && b && joined(pre.tid, i)) return { lm: lerpLm(a.lm, b.lm, k), on: a.on || b.on, s: a.s + (b.s - a.s)*k, off: a.off + (b.off - a.off)*k };
   return k < 0.5 ? a : b;
 }
 function drawGhost(t, paused){
@@ -1354,17 +1324,25 @@ function drawOverlay(W, last){
 const MB_URL = 'https://cdn.jsdelivr.net/npm/mediabunny@1.66.7/+esm';
 const SAVE_TEXT = $('saveT').textContent;
 let saving = false, saveStop = false, mbMod = null, srcInfo = null;
+// 앞 영상의 원본 정보를 버린다. 파일을 읽으려고 열어 둔 것(Input)도 닫아 메모리를 돌려준다.
+function dropSrc(){ const i = srcInfo; srcInfo = null; if(i && i.input){ try{ i.input.dispose(); }catch(e){} i.input = i.track = null; } }
 const loadMB = async () => { try{ return mbMod || (mbMod = await import(MB_URL)); }catch(e){ mbMod = null; throw new Error('nolib'); } };
 
 // 넣은 영상 파일을 읽어 원본의 크기·fps·장면 시각을 알아낸다(파일 안의 표만 읽는다. 장면을 풀지는 않는다).
+let srcP = null;   // 읽는 중인 작업. 저장 전 안내와 저장이 동시에 불러도 파일을 한 번만 연다
 async function readSource(){
   const file = curFile;
   if(srcInfo && srcInfo.file === file) return srcInfo;
-  const info = { file, w: video.videoWidth, h: video.videoHeight, fps: null, times: null, trust: false, hdr: false, canDecode: false, track: null, MB: null, why: '' };
+  if(srcP && srcP.file === file) return srcP.p;
+  const p = readSource1(file); srcP = { file, p };
+  try{ return await p; }finally{ if(srcP && srcP.p === p) srcP = null; }
+}
+async function readSource1(file){
+  const info = { file, w: video.videoWidth, h: video.videoHeight, fps: null, times: null, trust: false, hdr: false, canDecode: false, track: null, input: null, MB: null, why: '' };
   if(file){
     try{
       const MB = info.MB = await loadMB();
-      const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
+      const input = info.input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
       const track = await input.getPrimaryVideoTrack();
       if(track){
         const ts = [];
@@ -1384,7 +1362,7 @@ async function readSource(){
     }catch(e){ info.why = String(e && e.message || e); console.warn('원본 정보를 읽지 못했습니다(예전 방식으로 저장합니다).', e); }
     if(info.times && info.times.length > 4 && !info.trust && file === curFile) info.offsetSec = await calibrate(info);
   }
-  if(file !== curFile) return info;
+  if(file !== curFile){ if(info.input){ try{ info.input.dispose(); }catch(e){} info.input = info.track = null; } return info; }   // 읽는 사이에 다른 영상으로 바뀌었다: 열어 둔 것을 닫는다
   window.__srcInfo = { w: info.w, h: info.h, fps: info.fps, frames: info.times ? info.times.length : null, first: info.first ?? null, trust: info.trust, offsetSec: info.offsetSec ?? null, hdr: info.hdr, canDecode: info.canDecode, why: info.why };
   return srcInfo = info;
 }
@@ -1605,7 +1583,7 @@ async function saveGhost(){
     window.__saved = { bytes: blob.size, frames: done.shot, real: done.k, planned: done.planned, dups: done.dups, misses: done.misses, verify: done.verify, grid: plan.grid, seekOff: plan.seekOff, w: plan.W, h: plan.H, sp: plan.sp, q: plan.qKey, fps: +fps.toFixed(2), seconds: +plan.seconds.toFixed(2), bitrate: plan.bitrate, mbps: +(blob.size*8/plan.seconds/1e6).toFixed(2), direct: done.direct, how: done.why, sec: +((performance.now() - t0)/1000).toFixed(1), name: el.download };
     say('저장했습니다. ' + plan.W + '×' + plan.H + ' · ' + fpsText(fps) + ' · ' + plan.seconds.toFixed(1) + '초 · ' + (blob.size/1048576).toFixed(1) + 'MB.' + note + ' 내려받은 파일을 확인해 주세요.');
   }catch(e){
-    const m = e && e.message;
+    const m = saveStop ? 'stop' : e && e.message;       // 취소했거나 다른 영상을 넣어 멈춘 경우: 그 뒤에 난 오류(닫힌 파일 읽기 등)는 취소로 본다
     if(m !== 'stop'){ console.error(e); window.__serr = String(e && e.stack || e); }
     say(m === 'stop' ? '저장을 취소했습니다.'
       : m === 'noenc' ? '이 브라우저에서는 영상을 저장할 수 없습니다. 아이폰은 iOS 를 최신으로 올린 뒤, 안드로이드·PC 는 크롬에서 다시 해 주세요.'

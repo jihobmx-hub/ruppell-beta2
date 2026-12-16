@@ -6,7 +6,8 @@
   </div></div>
   <section class="sec" style="padding-top:24px"><div class="in">
     <p class="sum" id="sum-off" hidden></p>
-    <form class="ap" id="f-off" novalidate>
+    <form class="ap" id="f-off" novalidate method="dialog" onsubmit="return false">
+      <p class="safe prev">미리보기 화면입니다. 이 신청서는 보내도 접수되지 않습니다. 실제 이름과 연락처를 적지 않아도 됩니다. <button type="button" data-example>예시로 채우기</button></p>
       <h2 class="grp"><i>1</i>무엇을 배울까요</h2>
       <label class="fl"><span>종목</span>
         <select id="o-disc" name="discipline" required><option value="">골라 주십시오</option><option>BMX 프리스타일</option><option>BMX 레이싱</option><option>밸런스바이크</option></select></label>
@@ -26,7 +27,7 @@
       <label class="fl"><span>헤드 코치에게 하고 싶은 말 <small>선택</small></span><textarea id="o-memo" name="memo" maxlength="300" placeholder="예: 주말 오전 수업 희망 / 친구와 함께 신청"></textarea></label>
       <label class="check"><input id="o-agree" type="checkbox" required><span>상담 연락을 위해 이름과 연락처를 수집하는 데 동의합니다.</span></label>
       <button class="btn full" type="submit">신청서 보내기</button>
-      <p class="hint">보내면 헤드 코치가 확인한 뒤 연락드립니다.</p>
+      <p class="hint">미리보기라서 보내도 접수되지 않습니다.</p>
     </form>
     <div class="done" hidden><b>시안 화면입니다</b><p>지금은 실제로 접수되지 않았습니다. 정식으로 만들 때 지금 쓰는 신청 시트에 연결합니다.</p><a class="btn" href="#home">처음 화면으로</a></div>
   </div></section>

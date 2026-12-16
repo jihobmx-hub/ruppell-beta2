@@ -410,3 +410,6 @@ fieldset .tabs{margin-top:0}
 .c .one{text-wrap:balance}@media(min-width:901px){.cls .c .one{min-height:56px}}
 @media(min-width:901px){#off-sec{padding-top:20px!important}}@media(min-width:1200px){.intro{max-width:none}.intro p{max-width:44em}}
 .sale{align-self:flex-start;background:var(--sky);color:#000;font-size:13px;font-weight:700;padding:4px 10px;letter-spacing:.02em}.prices li.first{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 20px}.prices li.first>div{flex:1 1 240px;display:flex;flex-direction:column;gap:4px}.prices li.first>div>b{font-size:18px;color:var(--sky)}.prices li.first>div>span{color:var(--muted);font-size:14px;font-weight:500}.prices li.first .pr,.prices li.first a{margin-top:0}.pk label b small{font-size:12px;font-weight:500;color:var(--muted);margin-left:6px}
+/* 신청서 미리보기 안내 */
+.prev{margin:0 0 8px}
+.prev button{background:none;border:0;padding:0;margin-left:6px;font:inherit;font-weight:700;color:inherit;text-decoration:underline;cursor:pointer}

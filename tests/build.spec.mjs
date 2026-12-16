@@ -58,3 +58,32 @@ test('data.txt 가 없으면 만들기를 멈춘다', () => {
   expect(r.code, r.out).not.toBe(0);
   expect(r.html).toBe('OLD');
 });
+
+// ---- 2026-12-15 2차 교차 검토: 메뉴·바닥글이 빠져도, data.txt 가 잘못돼도 만들어지던 문제 ----
+for (const f of ['src/pages/00-menu.html', 'src/pages/90-footer.html', 'src/pages/20-offline.html', 'src/pages/30-online.html', 'src/pages/50-apply-online.html']){
+  test('화면 파일 7개 가운데 하나라도 없으면 멈춘다: ' + f, () => {
+    const r = sandbox(dir => fs.rmSync(path.join(dir, f)));
+    expect(r.code, r.out).not.toBe(0);
+    expect(r.html, 'index.html 을 건드리면 안 된다').toBe('OLD');
+    expect(r.out).toContain(path.basename(f));
+  });
+}
+const DATA_BAD = [
+  ['같은 이름이 두 번',           t => t + '\n정규_입문_가격=25\n'],
+  ['가격에 숫자가 아닌 값',       t => t.replace(/^정규_입문_가격=.*$/m, '정규_입문_가격=이십')],
+  ['최소 인원에 숫자가 아닌 값',  t => t.replace(/^레이싱_입문_최소=.*$/m, '레이싱_입문_최소=4명쯤')],
+  ['값에 큰따옴표(자바스크립트를 깨뜨림)', t => t.replace(/^정규_기간=.*$/m, '정규_기간=5주";alert(1);"')],
+  ['값에 꺾쇠(HTML 을 깨뜨림)',   t => t.replace(/^설정_사이트_제목=.*$/m, '설정_사이트_제목=<script>alert(1)</script>')],
+  ['값에 작은따옴표',             t => t.replace(/^정규_입문_수업=.*$/m, "정규_입문_수업=2시간'")],
+  ['값이 비어 있음',              t => t.replace(/^온라인_1건=.*$/m, '온라인_1건=')],
+  ['현재 인원 주소가 https 가 아님', t => t.replace(/^설정_현재인원_주소=.*$/m, '설정_현재인원_주소=javascript:alert(1)')],
+  ['검색 노출 값이 정해진 둘 중 하나가 아님', t => t.replace(/^설정_검색_노출=.*$/m, '설정_검색_노출=index')],
+  ['이름에 쓸 수 없는 글자',      t => t + '\n가격.*=1\n'],
+];
+for (const [name, change] of DATA_BAD){
+  test('data.txt 가 잘못되면 멈춘다: ' + name, () => {
+    const r = sandbox(dir => { const f = path.join(dir, 'src', 'data.txt'); fs.writeFileSync(f, change(fs.readFileSync(f, 'utf8'))); });
+    expect(r.code, r.out).not.toBe(0);
+    expect(r.html, 'index.html 을 건드리면 안 된다').toBe('OLD');
+  });
+}
