@@ -5,8 +5,9 @@
 ## 돌리는 법
 ```
 npm install        # 처음 한 번
-npm test           # 빠른 검사(약 2분, 단위 16개 + 화면 70개). 올리기 전에 항상
-npm run test:unit  # 저장 계획 계산만(1초)
+npm test           # 빠른 검사(약 2분) = 단위 42개 + 화면 103개(PC·폰 크기). 올리기 전에 항상. 실제 영상 테스트는 들어 있지 않다
+npm run test:unit  # 계산만(1초): 저장 계획, 관절 고치기, 선수 추적 다듬기
+npm run test:quick # 화면만(PC·폰 크기)
 ```
 - 설치된 Edge 브라우저를 쓴다(따로 브라우저를 내려받지 않는다).
 - 테스트가 `tests/serve.mjs` 로 이 폴더를 띄워서 검사한다. 실제 사이트를 건드리지 않는다.
@@ -16,7 +17,7 @@ npm run test:unit  # 저장 계획 계산만(1초)
 
 실제 영상으로 하는 긴 검사(영상 분석·저장을 고쳤을 때):
 ```
-$env:RUPPELL_TEST_VIDEO='C:\경로\영상.mp4'; npm run test:video               # 분석 → 저장, 저장 화질(15개, 약 10분)
+$env:RUPPELL_TEST_VIDEO='C:\경로\영상.mp4'; npm run test:video               # 분석 → 저장, 저장 화질(20개, 약 20분). 영상 경로를 안 주면 모두 건너뛴다(통과가 아니다)
 $env:RUPPELL_TEST_MODEL='m'; npm run test:video                              # 빠른 모델(폰용)로
 ```
 - 창이 뜨는 브라우저로 돈다(WebGPU 사용).

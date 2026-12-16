@@ -59,7 +59,7 @@
 | 고친 것 | 돌릴 것 |
 |---|---|
 | 홈페이지(`src/`) | `bash build.sh` → `npm test` |
-| `video/save-plan.js`(저장 크기·fps 계산), `video/fix-math.js`(관절 고치기 계산) | `npm run test:unit` (1초) |
+| `video/save-plan.js`(저장 크기·fps·경로 확정), `video/fix-math.js`(관절 고치기 계산), `video/track-math.js`(같은 선수 판정·놓친 곳 잇기) | `npm run test:unit` (1초) |
 | 분석 도구 받기·보관·오류 안내 | `npm test` (그 안의 `video-engine`) |
 | 영상 분석·저장(`video/app.js`) | `npm test` + `$env:RUPPELL_TEST_VIDEO='영상 경로'; npm run test:video` |
 | 저장 화질을 숫자로 비교 | `node tests/tools/measure.mjs 이름표` (TESTING.md) |
@@ -118,7 +118,9 @@
 - 영상은 기기 안에서만 처리한다. 영상을 서버로 보내는 코드를 넣지 않는다. 영상을 브라우저 보관함에 저장하지도 않는다(보관하는 것은 분석 모델뿐).
 - **크기는 셋이고 서로 따로다**: 분석용(긴 변 960 → 모델 입력), 화면용(긴 변 1920), 저장용(`save-plan.js` 의 `SAVE_Q`). 메모리나 속도 때문에 분석용·화면용을 줄이더라도 저장용을 같이 줄이지 않는다.
 - **저장할 때는 원본에서 장면을 다시 꺼내고, 선·고스트는 저장 크기로 새로 그린다.** 화면에 보이는 캔버스나 분석용으로 줄인 그림을 저장에 쓰지 않는다. 작은 그림을 키워서 고화질인 척하지 않는다(`planSave` 가 원본보다 크게 잡지 않는다).
-- **저장 전 안내(saveInfo)와 실제 저장(saveGhost)은 같은 계산(`planFor`, `canDirect`, `fitEncoder`)을 쓴다.** 한쪽에만 조건을 넣지 않는다(안내와 결과가 달라진다).
+- **저장 전 안내(saveInfo)와 실제 저장(saveGhost)은 같은 계산(`settle`)을 쓴다.** 한쪽에만 조건을 넣지 않는다(안내와 결과가 달라진다). 인코더는 `settle` 이 경로·크기·비트레이트·용량을 다 정한 뒤에 만든다.
+- **다른 선수 사이를 잇지 않는다.** 장면 사이를 잇거나 섞는 곳(놓친 곳 메우기, 떨림 줄이기, preAt, ghostAt, 고스트 자리)은 모두 `track-math.js` 의 추적 번호(`tid`)·`sameRider` 를 따른다. 확실하지 않으면 잇지 않고 선을 그리지 않는다.
+- **확인되지 않은 숫자를 화면에 적어 두지 않는다.** 현재 인원은 시트에서 확인된 값만 "○명", 나머지는 "문의".
 - **앞뒤 장면을 섞어 새 장면을 만들지 않는다**(저장 영상의 잔상 원인이었다. 2026-12-15 에 뺌). 원본이 30fps 면 30fps 로 저장한다. 60fps 로 부풀리지 않는다.
 - 분석 도구는 화면을 열 때 받지 않고 영상을 고를 때 받는다. 모델 파일을 바꾸면 `MODELS` 의 `bytes` 와 `sha` 를 같이 바꾼다(안 바꾸면 "원본과 다르다"며 멈춘다. 지문 재는 법: `sha256sum 파일`).
 - 큰 모델(113MB)은 `video/models/rtmpose-l-384.onnx.part1`·`.part2` 로 나눠 두고 받을 때 붙인다. 모델 위치는 app.js 맨 위 `MODEL_BASE` 한 곳. 보관함은 지금 Cache Storage 를 쓴다(OPFS 로 바꾸지 않는다).

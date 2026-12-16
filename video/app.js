@@ -1413,11 +1413,11 @@ const closeV = v => { if(!v) return; v.__off = true; if(v.__wake){ v.__wake(); v
 //   ok(mt): 올라온 장면의 시각이 원하는 장면이 맞는가. 주면 맞는 장면이 올라올 때까지(길어야 0.4초) 기다리고, 맞았는지를 돌려준다.
 //   안 주면 새 장면 알림을 길어야 0.12초 기다린다(같은 장면이면 알림이 오지 않는다). 알림 기능이 없는 브라우저는 0.03초만 쉰다.
 // 돌려주는 값: { mt: 올라온 장면의 시각(모르면 null), ok: 맞았는가(확인할 수 없으면 null) }
-const seekShown = async (v, t, ok) => {
+const seekShown = async (v, t, ok, wait) => {
   if(v.__n === undefined){ await waitSeek(v, t); await sleep(30); return { mt: null, ok: null }; }
   const n0 = v.__n;
   await waitSeek(v, t);
-  const good = () => v.__mt !== null && ok(v.__mt), end = performance.now() + (ok ? 400 : 120);
+  const good = () => v.__mt !== null && ok(v.__mt), end = performance.now() + (wait || (ok ? 400 : 120));
   while(!v.__off && !(ok ? good() : v.__n > n0)){
     const left = end - performance.now(); if(left <= 0) break;
     await Promise.race([new Promise(r => { v.__wake = r; }), sleep(left)]);
@@ -1556,7 +1556,7 @@ async function saveGhost(){
           const T = f.t + off + f.d/2 + (ph || 0);
           const ok = verify !== 'on' ? null : plan.grid ? (mt => mt <= T + 0.001 && mt > T - sd - 0.001) : (mt => Math.abs(mt - off - f.t) <= Math.max(0.0006, f.d*0.5));
           let r = await seekShown(v2, T, ok);
-          if(ok && !r.ok){ r = await seekShown(v2, T + 0.0002, ok); if(!r.ok) misses++; }     // 한 번 더 넘겨 본다. 그래도 아니면 센다
+          if(ok && !r.ok){ r = await seekShown(v2, T + 0.0002, ok, verify === 'on' && seen >= 6 ? 2000 : 0); if(!r.ok) misses++; }     // 한 번 더 넘겨 본다(기기가 바빠 늦게 올라오는 경우가 있어, 확인이 되는 브라우저에서는 2초까지 기다린다). 그래도 아니면 센다
           if(ok && ++seen === 6 && misses >= 5){ verify = 'off'; }                            // 이 브라우저는 장면 시각을 정확히 알려 주지 않는다 → 확인 없이 계속한다(기록에 남긴다)
           // 고른 간격: 첫 장면이 실제로 몇 초짜리 장면이었는지 보고, 그 뒤로는 장면의 가운데를 겨냥하도록 넘기는 시각을 맞춘다(경계에 걸려 같은 장면이 두 번 잡히는 일을 줄인다)
           if(plan.grid && sd && ph === null) ph = r.mt !== null && r.ok !== false ? r.mt + sd/2 - T : 0;
