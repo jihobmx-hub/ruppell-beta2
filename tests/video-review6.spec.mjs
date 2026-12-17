@@ -164,3 +164,30 @@ test('?pre=0(시험 주소): 라이더를 골랐으면 자동으로 찾지 않�
   expect(await page.evaluate(() => [window.__lerrShort || '', !!window.__dbg.blocked]), '고르지 않았을 때는 자동 분석이 돈다').toEqual(['', false]);
   expect(await page.locator('#msg').textContent()).not.toContain('자동으로 찾지 않습니다');
 });
+
+// ── 3. 저장 도구(인터넷에서 받는 파일)를 한 번 못 받았을 때 ──
+test('저장 도구 받기가 한 번 끊기면 한 번 더 받아 저장한다(진단 글에 남는다). 두 번 다 끊기면 내려 주지 않고 안내한다', async ({ page, context }) => {
+  const lab = await context.newPage(), src = await source(lab);
+  let cut = 1, asked = 0;
+  await page.route(u => u.href.startsWith(MB_URL), r => { asked++; return cut-- > 0 ? r.abort('connectionreset') : r.continue(); });
+  await page.bringToFront(); await openInApp(page, src);
+  await countDownloads(page);
+  const f = path.join(OUT, 'mb-retry.mp4'); fs.mkdirSync(OUT, { recursive: true });
+  const r = await saveFromApp(page, f, { speed: '0.5', quality: 'high' });
+  expect(r.error, r.error).toBeUndefined();
+  expect(await page.evaluate(() => [window.__dl, window.__job.state])).toEqual([1, 'ok']);
+  await page.locator('#saveD').click();
+  expect(await page.evaluate(() => window.__diagText)).toContain('저장 도구 다시 받음: 1번');
+  // 두 번 다 끊김: 새로 연 화면에서
+  const p2 = await context.newPage(); let asked2 = 0;
+  await p2.route(u => u.href.startsWith(MB_URL), r => { asked2++; return r.abort('connectionreset'); });
+  await p2.bringToFront(); await openInApp(p2, src);
+  await countDownloads(p2);
+  asked2 = 0;   // 저장을 누른 뒤의 요청만 센다(분석이 끝났을 때 원본 정보를 읽으면서도 한 차례 받아 본다)
+  const r2 = await saveFromApp(p2, path.join(OUT, 'mb-fail.mp4'), { speed: '0.5', quality: 'high' });
+  expect(r2.error, '저장이 실패로 끝나야 한다').toBeTruthy();
+  expect(await p2.evaluate(() => [window.__dl, window.__job.state, window.__saveFail, !!window.__saved])).toEqual([0, 'fail', 'nolib', false]);
+  // 브라우저가 실패한 주소를 기억해 두면 같은 주소는 다시 요청하지 않으므로 실제 요청은 1번일 수 있다(그래서 두 번째는 주소에 표시를 붙인다)
+  expect(asked2 >= 1 && asked2 <= 2, '저장 한 번에 많아야 두 번만 받아 본다(끝없이 다시 받지 않는다). 실제 ' + asked2 + '번').toBe(true);
+  console.log('  저장 도구 받기: 한 번 끊김 → 요청 ' + asked + '번, 저장됨 · 두 번 끊김 → 요청 ' + asked2 + '번, 안내: ' + r2.text.slice(0, 80));
+});

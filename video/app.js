@@ -1362,7 +1362,20 @@ let saving = false, saveStop = false, mbMod = null, srcInfo = null, videoN = 0; 
 // 저장이 그 파일을 쓰고 있는 중이면(busy) 지금 닫지 않고 표시만 해 둔다 → 저장이 멈춘 뒤 freeSrc 가 닫는다(닫힌 것을 다시 쓰는 일이 없게).
 function freeSrc(i){ if(i && i.input && !i.busy){ try{ i.input.dispose(); }catch(e){} i.input = i.track = null; } }
 function dropSrc(){ const i = srcInfo; srcInfo = null; if(i){ i.dead = true; freeSrc(i); } }
-const loadMB = async () => { try{ return mbMod || (mbMod = await import(MB_URL)); }catch(e){ mbMod = null; throw new Error('nolib'); } };
+// 저장 도구(인터넷에서 받는다). 한 번 못 받으면 1초 뒤 한 번 더 받아 본다(6차: 전체 검사에서 받기가 한 번 끊겨 저장이 바로 실패한 일이 있었다. 폰에서 처음 열 때도 같은 일이 날 수 있다).
+//   두 번째는 주소 끝에 표시를 붙인다(브라우저가 실패한 받기를 기억해 두고 같은 주소는 다시 받지 않는 일이 있어서). 받는 파일은 같다. 다시 받은 횟수는 진단 글에 나온다.
+//   받는 일은 한 번에 하나만 한다(mbLoading): 주소가 다르면 브라우저가 서로 다른 모듈로 보므로, 두 곳에서 따로 받으면 한쪽이 만든 것을 다른 쪽이 알아보지 못한다.
+let mbRetry = 0, mbLoading = null;
+const loadMB = () => mbMod ? Promise.resolve(mbMod) : mbLoading || (mbLoading = (async () => {
+  try{
+    try{ return mbMod = await import(MB_URL); }
+    catch(e){
+      mbRetry++; console.warn('저장 도구를 받지 못해 한 번 더 받습니다.', e);
+      await new Promise(r => setTimeout(r, 1000));
+      try{ return mbMod = await import(MB_URL + '?retry=' + mbRetry); }catch(e2){ mbMod = null; throw new Error('nolib'); }
+    }
+  }finally{ mbLoading = null; }
+})());
 
 // 넣은 영상 파일을 읽어 원본의 크기·fps·장면 시각을 알아낸다(파일 안의 표만 읽는다. 장면을 풀지는 않는다).
 let srcP = null;   // 읽는 중인 작업. 저장 전 안내와 저장이 동시에 불러도 파일을 한 번만 연다
@@ -1690,6 +1703,7 @@ function saveDiag(){
   L.push('브라우저: ' + navigator.userAgent);
   L.push('기기: 손가락 화면 ' + (e.handheld ? '예' : '아니오') + ' · 메모리 ' + (navigator.deviceMemory || '모름') + 'GB · 장면 알림 ' + (HAS_VFC ? '있음' : '없음') + ' · 인코더 ' + ('VideoEncoder' in window ? '있음' : '없음') + ' · 보안 연결 ' + (window.isSecureContext ? '예' : '아니오') + ' · 클립보드 ' + (navigator.clipboard && navigator.clipboard.writeText ? '있음' : '없음'));
   L.push('실행 단계: ' + stageText());
+  if(mbRetry) L.push('저장 도구 다시 받음: ' + mbRetry + '번');
   L.push('[지금 영상] ' + videoN + '번째로 넣은 영상');
   if(i){
     L.push('원본 크기: ' + i.w + '×' + i.h + ' · 장면 ' + (i.times ? i.times.length + '개' : '확인 못 함') + ' · HDR ' + (i.hdr ? '예' : '아니오') + ' · 바로 풀기 ' + (i.canDecode ? '가능' : '불가') + (i.file ? ' · 파일 ' + (i.file.size/1048576).toFixed(1) + 'MB' : ''));
