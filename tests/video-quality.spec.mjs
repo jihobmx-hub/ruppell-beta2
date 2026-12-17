@@ -295,7 +295,7 @@ test('저장 속도는 1배·0.5배·0.25배 셋이다. 30fps 원본: 1배는 30
   await page.bringToFront(); await openInApp(page, src);
   // 2026-12-17: 1배를 다시 넣었다(대표 결정. 아이폰이 슬로모션을 이미 느린 30fps 파일로 넘겨줘서, 더 느리게 하지 않고 선만 입혀 저장할 길이 필요했다). 기대값을 느슨하게 한 것이 아니라 칸이 하나 늘었고, 1배도 같은 기준(장면 수·겹침·길이)으로 검사한다.
   expect(await page.locator('#saveSp option').evaluateAll(o => o.map(x => x.value).sort())).toEqual(['0.25', '0.5', '1']);
-  expect(await page.locator('#saveSp option').evaluateAll(o => o.map(x => x.textContent))).toEqual(['1배(영상 그대로)', '0.5배', '0.25배']);
+  expect(await page.locator('#saveSp option').evaluateAll(o => o.map(x => x.textContent))).toEqual(['1배(불러온 영상 속도)', '0.5배', '0.25배']);
   for (const [sp, fps] of [['1', 30], ['0.5', 15], ['0.25', 7.5]]){
     await page.bringToFront();
     const f = path.join(OUT, 'p720-30-norepeat-x' + sp + '.mp4'), r = await saveFromApp(page, f, { speed: sp, quality: 'high' });
@@ -389,9 +389,21 @@ test('저장하는 동안에는 재생·표시 옵션·고치기를 손가락으
   const state = () => page.evaluate(() => ['tBody', 'tGaze', 'tGhost', 'tSmooth'].map(id => document.getElementById(id).checked));
   const before = await state();
   await page.locator('#saveSp').selectOption('0.25');
+  // (6차) 예전에는 누른 뒤 5초 안에 '만드는 중' 글이 뜨기를 기다렸다. 저장 도구를 받는 시간(인터넷)에 따라 그 글이 늦게 떠서, 잠금과 상관없이 실패한 적이 있다.
+  //   지금은 시험용 문(window.__saveGate)으로 "첫 장면을 넣기 직전"에 저장을 세워 두고 잠금을 본다. 글이 뜨는 시각에 기대지 않는다. 그 전에 저장이 실패하면 바로 실패로 끝낸다.
+  await page.evaluate(() => {
+    window.__saveGate = new Promise(r => { window.__openGate = r; });
+    const t0 = performance.now(), seen = window.__stageLog = [];
+    const id = setInterval(() => { const j = window.__job, s = j && (window.__atGate ? 'gate' : j.stage); if (s && (!seen.length || seen.at(-1)[0] !== s)) seen.push([s, Math.round(performance.now() - t0)]); if (window.__atGate || (j && j.state !== 'run')) clearInterval(id); }, 20);
+  });
+  const locked = () => page.evaluate(() => [...document.querySelectorAll('#wrap,#ctl,.side .card:not(.savec),#retrim,#other')].map(e => e.inert));
   await page.locator('#saveGo').click();
-  await expect(page.locator('#saveT')).toContainText('만드는 중');
-  expect(await page.evaluate(() => [...document.querySelectorAll('#wrap,#ctl,.side .card:not(.savec),#retrim,#other')].map(e => e.inert)), '잠긴 곳').not.toContain(false);
+  expect(await locked(), '누르자마자 잠긴다(저장 도구를 불러오는 동안에도)').not.toContain(false);
+  await page.waitForFunction(() => window.__atGate || window.__serr || (window.__job && window.__job.state !== 'run'), null, { timeout: 120_000 });
+  const gate = await page.evaluate(() => ({ at: !!window.__atGate, serr: window.__serr || null, state: window.__job.state, log: window.__stageLog }));
+  console.log('  저장 단계별 도달 시각(ms): ' + JSON.stringify(gate.log));
+  expect([gate.at, gate.serr, gate.state], '첫 장면을 넣기 직전에 서 있다 · 오류 없음 · 진행 중').toEqual([true, null, 'run']);
+  expect(await locked(), '잠긴 곳').not.toContain(false);
   for (const id of ['tBody', 'tGhost']) await page.locator('#' + id).click({ force: true, timeout: 500 }).catch(() => {});
   // 키보드: 초점을 화면 밖(body)에 두고 누른다. Tab 으로 [저장 취소] 단추에 가서 Enter 를 누르면 취소되는 것은 정상이라, 그 조합은 여기서 누르지 않는다.
   await page.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
@@ -403,12 +415,21 @@ test('저장하는 동안에는 재생·표시 옵션·고치기를 손가락으
   }
   expect(await state(), '표시 옵션').toEqual(before);
   // 키보드 입력으로 저장이 취소되거나 실패하지 않았다(그 사이 저장이 정상으로 끝났을 수는 있다)
-  expect(await page.evaluate(() => window.__job && window.__job.state), '저장 작업 상태').toMatch(/^(run|ok)$/);
-  if (await page.locator('#saveGo').textContent() === '저장 취소')
+  // 키보드 입력으로 저장이 취소되거나 실패하지 않았다(문 앞에 그대로 서 있다)
+  expect(await page.evaluate(() => [window.__job.state, !!window.__atGate]), '저장 작업 상태').toEqual(['run', true]);
+  // [저장 취소]만 듣는다
+  await expect(page.locator('#saveGo')).toHaveText('저장 취소');
   await page.locator('#saveGo').click();
+  await page.evaluate(() => { window.__openGate(); window.__saveGate = null; });
   await expect(page.locator('#saveGo')).toHaveText('영상 저장', { timeout: 60_000 });
-  expect(await page.evaluate(() => [...document.querySelectorAll('#wrap,#ctl,.side .card:not(.savec),#retrim,#other')].map(e => e.inert)), '끝난 뒤').not.toContain(true);
-  expect(await page.evaluate(() => window.__serr || null)).toBeNull();
+  expect(await locked(), '취소한 뒤').not.toContain(true);
+  expect(await page.evaluate(() => [window.__job.state, window.__serr || null, !!window.__saved]), '취소로 끝남 · 오류 없음 · 저장 기록 없음').toEqual(['stop', null, false]);
+  // 끝까지 저장했을 때도 풀린다
+  await page.locator('#saveGo').click();
+  expect(await locked(), '다시 저장: 누르자마자 잠긴다').not.toContain(false);
+  await page.waitForFunction(() => window.__serr || (window.__job && window.__job.state !== 'run'), null, { timeout: 5 * 60_000 });
+  expect(await page.evaluate(() => [window.__job.state, window.__serr || null])).toEqual(['ok', null]);
+  expect(await locked(), '저장이 끝난 뒤').not.toContain(true);
 });
 
 test('화면 꺼짐 방지: 승인이 늦게 왔는데 저장은 이미 끝났으면 바로 풀어 준다(켜진 채로 남지 않는다)', async ({ page, context }) => {

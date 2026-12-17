@@ -18,6 +18,8 @@ http.createServer((req, res) => {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404, { 'content-type': 'text/plain' }).end('not found'); return; }
     res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-store' });
-    fs.createReadStream(file).pipe(res);
+    // (6차) 읽다가 오류가 나도(백신이 파일을 잠깐 잡고 있을 때 등) 서버가 꺼지지 않게 한다. 예전에는 이 오류를 받는 곳이 없어, 한 번 나면 서버가 통째로 꺼지고 남은 검사가 모두 '연결 거부'로 끝날 수 있었다.
+    fs.createReadStream(file).on('error', e => { console.error('[serve] 읽기 오류 ' + (e.code || '') + ' ' + p); res.destroy(); }).pipe(res);
   });
-}).listen(port, '127.0.0.1', () => console.log('serving ' + root + ' on http://127.0.0.1:' + port));
+}).on('clientError', (e, sock) => { try{ sock.destroy(); }catch(_){} }).listen(port, '127.0.0.1', () => console.log('serving ' + root + ' on http://127.0.0.1:' + port));
+process.on('uncaughtException', e => console.error('[serve] 오류(서버는 계속 돕니다) ' + (e && e.code || e)));

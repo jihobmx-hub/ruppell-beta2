@@ -144,3 +144,7 @@
 - 환경마다 달라지는 값은 `src/data.txt` 의 `설정_` 항목, 모델 위치는 `video/app.js` 의 `MODEL_BASE` 한 줄.
 - 내보낼 폴더는 저장소 맨 위가 아니라 **게시할 파일만 모은 폴더**여야 한다(맨 위를 내보내면 모델이 파일 크기 제한에 걸리고 `src/`·`tests/`·문서까지 공개된다). 방법은 `DEPLOYMENT.md` 2장.
 - 도메인을 바꾸면 브라우저의 분석 모델 보관함이 새로 시작된다(한 번 다시 받는다). 지금은 그 밖에 잃을 데이터가 없다. 로그인을 붙인 뒤에 바꾸면 모두 다시 로그인해야 하므로, **도메인은 로그인을 붙이기 전에 정한다.**
+
+## 6차(2026-12-17) 덧붙임
+- 실행 단계: `app.js` 의 `stage(code)` 가 open → file → engine_load/ok/fail → pre_start/ok/fail/skip/off → save_start 를 시각과 함께 적는다. 저장 안의 단계(load·read·plan·enc_start·frames·finalize·download)는 저장 작업(`job.stage`)에 적는다. 둘 다 저장 진단 글에 나온다.
+- 넘기기 저장의 보조 이동: `save-seek.js` 의 느슨한 확인(weak)에서만. 장면마다 한 번, 직전에 확인한 다른 장면으로 갔다가 돌아온다. 횟수는 `st.detours`.

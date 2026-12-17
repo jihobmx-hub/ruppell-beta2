@@ -5,8 +5,20 @@ import path from 'node:path';
 export const BASE = process.env.RUPPELL_BASE_URL || 'http://127.0.0.1:8795/';
 export const APP = process.env.RUPPELL_APP_PATH || 'video/';   // 수정 전 코드를 따로 떠 놓고 잴 때 바꾼다
 
+// 페이지 열기. 시험 서버에 연결이 거부되면(이 노트북의 백신이 localhost 첫 전송을 끊는 일이 있다) 1초 뒤 두 번까지 다시 열어 본다. 다시 연 것은 기록에 남긴다.
+//   서버가 정말 꺼졌으면 세 번 다 실패하고 "서버가 꺼졌다"는 것이 오류에 드러난다(6차: 앱의 문제와 시험 서버의 문제를 가르기 위해).
+export async function open(page, url){
+  for (let n = 1; ; n++){
+    try{ return await page.goto(url); }
+    catch(e){
+      if (n >= 3 || !/ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|ERR_EMPTY_RESPONSE/.test(String(e))) throw new Error((n >= 3 ? '시험 서버에 세 번 연결하지 못했습니다(서버가 꺼졌을 수 있음): ' : '') + String(e && e.message || e));
+      console.log('  [시험 서버 연결 ' + n + '번째 실패 → 다시 엽니다] ' + String(e && e.message || e).split('\n')[0]);
+      await new Promise(r => setTimeout(r, 1000));
+    }
+  }
+}
 async function lab(page){
-  if (!page.url().includes('/tests/tools/lab.html')) await page.goto(BASE + 'tests/tools/lab.html');
+  if (!page.url().includes('/tests/tools/lab.html')) await open(page, BASE + 'tests/tools/lab.html');
   await page.waitForFunction(() => window.__labReady === true);
 }
 // 넣은 영상(base)으로 시험 영상을 만든다. o: { w, h, fps, dur, rot, vfr }
@@ -54,7 +66,7 @@ export function summarize(r){
 }
 // 앱(video/)에 영상을 넣고 분석이 끝날 때까지 기다린다
 export async function openInApp(page, file, query = ''){
-  await page.goto(BASE + APP + query);
+  await open(page, BASE + APP + query);
   await page.locator('#file').setInputFiles(file);
   await page.locator('#trim').waitFor({ state: 'visible', timeout: 10 * 60_000 });
   const t0 = Date.now();
