@@ -1454,16 +1454,20 @@ async function calibrate(info){
   const T = info.times; let v = null;
   try{
     v = await openV2();
-    const r0 = await seekShown(v, 0, () => true); if(r0.mt === null) return null;
-    const off = r0.mt - T[0][0]; if(Math.abs(off) > 1) return null;
+    // (6차) 기다리는 시간을 실제 저장(seekSave: 0.4초·1초·2초)과 같게 맞췄다. 예전에는 0.4초·1초 두 번뿐이라, 컴퓨터가 바쁠 때 재기에 실패해 시각표를 버리고 느린 길(고른 간격)로 갔다(6차 전체 검사에서 드러남: 240장 저장에 244초).
+    //   확인 기준(0.0006초 안)은 그대로다. 실패하면 어디서 실패했는지 적어 둔다(진단 글에 나온다).
+    info.calFail = null;
+    const r0 = await seekShown(v, 0, () => true, 2000); if(r0.mt === null){ info.calFail = { at: 0, got: null, waited: r0.waited, why: 'first' }; return null; }
+    const off = r0.mt - T[0][0]; if(Math.abs(off) > 1){ info.calFail = { at: 0, got: r0.mt, waited: r0.waited, why: 'far' }; return null; }
     for(const j of [...new Set([1, Math.floor((T.length - 1)*0.25), Math.floor((T.length - 1)*0.5), Math.floor((T.length - 1)*0.75), T.length - 2])]){
       const x = T[j]; if(!x) continue;
       let r = await seekShown(v, x[0] + off + x[1]/2, mt => Math.abs(mt - off - x[0]) < 0.0006);
       if(!r.ok) r = await seekShown(v, x[0] + off + x[1]/2 + 0.0002, mt => Math.abs(mt - off - x[0]) < 0.0006, 1000);
-      if(!r.ok){ info.calFail = { at: +x[0].toFixed(4), got: r.mt, n0: r.n0, n1: r.n1, waited: r.waited }; return null; }
+      if(!r.ok) r = await seekShown(v, x[0] + off + x[1]/2 + 0.0004, mt => Math.abs(mt - off - x[0]) < 0.0006, 2000);
+      if(!r.ok){ info.calFail = { at: +x[0].toFixed(4), got: r.mt, n0: r.n0, n1: r.n1, waited: r.waited, why: 'point' }; return null; }
     }
     return off;
-  }catch(e){ return null; }finally{ closeV(v); }
+  }catch(e){ info.calFail = { at: -1, got: null, waited: 0, why: 'error' }; return null; }finally{ closeV(v); }
 }
 const lumaOf = (cx, w, h) => { const d = cx.getImageData(0, 0, w, h).data, o = new Float32Array(w*h); for(let i = 0; i < o.length; i++) o[i] = 0.299*d[i*4] + 0.587*d[i*4+1] + 0.114*d[i*4+2]; return o; };
 const lumaDiff = (x, y) => { let s = 0; for(let i = 0; i < x.length; i++) s += Math.abs(x[i] - y[i]); return s/x.length; };
@@ -1691,6 +1695,7 @@ function saveDiag(){
     L.push('원본 크기: ' + i.w + '×' + i.h + ' · 장면 ' + (i.times ? i.times.length + '개' : '확인 못 함') + ' · HDR ' + (i.hdr ? '예' : '아니오') + ' · 바로 풀기 ' + (i.canDecode ? '가능' : '불가') + (i.file ? ' · 파일 ' + (i.file.size/1048576).toFixed(1) + 'MB' : ''));
     L.push('원본 fps: ' + (i.fps ? i.fps.toFixed(3) + ' (파일의 장면 시각으로 계산한 값)' : '확인 못 함 (저장할 때는 1/30초 간격으로 넘기며, 이때의 fps 는 어림값)'));
     L.push('파일 시각과 화면 시각의 차이: ' + (!i.times ? '확인 못 함(시각표 없음)' : i.trust ? '0초 (첫 장면이 0초에서 시작)' : typeof i.offsetSec === 'number' ? i.offsetSec.toFixed(4) + '초 (실제로 재서 확인. 파일의 첫 장면 ' + (i.first ?? 0).toFixed(4) + '초)' : '확인 못 함 (파일의 첫 장면 ' + (i.first ?? 0).toFixed(4) + '초. 고른 간격으로 넘김)' + (i.calFail ? ' · 재다가 어긋난 곳 ' + i.calFail.at + '초, 올라온 시각 ' + i.calFail.got + ', 알림 ' + i.calFail.n0 + '→' + i.calFail.n1 : '')));
+    if(i.calFail) L.push('시각 차이 재기 실패: ' + ({ first: '첫 장면 알림이 오지 않음', far: '차이가 1초를 넘음', point: '확인 지점에서 맞는 장면이 올라오지 않음', error: '재는 중 오류' }[i.calFail.why] || '-') + ' · 지점 ' + i.calFail.at + '초 · 올라온 시각 ' + (i.calFail.got === null ? '없음' : (+i.calFail.got).toFixed(4) + '초') + ' · 기다림 ' + (i.calFail.waited || 0) + 'ms');
     if(i.directBad || i.seekBad || i.seekDead || i.why) L.push('이 영상에서 있었던 일: ' + [i.directBad && '바로 풀기 못 씀(' + whyText(i.directBad) + ')', i.seekBad && '넘기기: ' + whyText(i.seekBad), i.seekDead && '넘기기로 확인하지 못해 바로 풀기를 마지막 수단으로 씀', i.why && whyText('read_fail')].filter(Boolean).join(' · '));
   }else L.push('원본: 아직 읽지 않음');
   if(pre) L.push('분석 구간: ' + pre.a.toFixed(3) + '초 ~ ' + pre.b.toFixed(3) + '초 (' + pre.n + '칸) · 영상 길이 ' + (isFinite(video.duration) ? video.duration.toFixed(3) + '초' : '모름') + (saveSpan().toEnd ? ' · 끝까지' : '') + (saveSpan().fromStart ? ' · 처음부터' : ''));
