@@ -656,13 +656,13 @@ async function analyze(){
 }
 
 // 시험용: 받아 둔 장면을 재생 중인 것처럼 차례로 분석한다 (work/exp/_track.js 가 쓴다)
-window.__step = async (bmp, t) => {
+if(TEST_HOST) window.__step = async (bmp, t) => {
   await window.__wait(); busy = true; window.__forcePlay = true;
   try{ await analyze1({ bmp, t }); }finally{ busy = false; window.__forcePlay = false; }
   return dbg;
 };
-window.__runPose = runPose;
-window.__reset = () => { st = fresh(); last = prev = null; lastT = -1; results = []; };
+if(TEST_HOST) window.__runPose = runPose;
+if(TEST_HOST) window.__reset = () => { st = fresh(); last = prev = null; lastT = -1; results = []; };
 
 // ---------- 미리 분석 ----------
 // 영상을 넣으면 처음부터 끝까지 한 장면씩 먼저 분석해 둔다(재생 중에 급하게 분석하지 않는다).
@@ -681,7 +681,7 @@ const BLOCK_NOTE = ' 라이더를 직접 고르셨기 때문에 다른 사람을
 let tA = 0, tB = 0, trimming = false;                    // 분석할 구간(초)과, 지금 구간을 정하는 중인지
 const T1 = () => tB > 0 ? tB : (video.duration || 0);
 const tick = () => { if(video.duration){ const a = tA, b = T1(); $('seek').value = Math.round((video.currentTime - a) / Math.max(0.01, b - a) * 1000); $('time').textContent = Math.max(0, video.currentTime - a).toFixed(2) + ' / ' + (b - a).toFixed(2) + '초'; } };
-function cancelPre(){ preRun++; pre = null; preNote = ''; window.__preObj = null; window.__raw = null; needPre = false; resetFix(); if(hold){ hold = false; deep = force = false; busy = false; again = false; $('play').textContent = '재생'; if(!saving) keepAwake(false); } }   // 미리 분석을 그만두면 화면 켜 두기도 푼다(예전에는 켜진 채로 남았다)
+function cancelPre(){ preRun++; pre = null; preNote = ''; if(TEST_HOST){ window.__preObj = null; window.__raw = null; } needPre = false; resetFix(); if(hold){ hold = false; deep = force = false; busy = false; again = false; $('play').textContent = '재생'; if(!saving) keepAwake(false); } }   // 미리 분석을 그만두면 화면 켜 두기도 푼다(예전에는 켜진 채로 남았다)
 function maybePre(){
   if(!needPre || trimming || !ready || img || hold || window.__noauto || !isFinite(video.duration)) return;
   // ?pre=0(미리 분석 안 함)은 시험 주소에서만 듣는다(6차). 그때도 라이더를 직접 골랐으면 자동으로 찾지 않는다(pickBlocked).
@@ -1381,6 +1381,9 @@ const loadMB = () => mbMod ? Promise.resolve(mbMod) : mbLoading || (mbLoading = 
 let srcP = null;   // 읽는 중인 작업. 저장 전 안내와 저장이 동시에 불러도 파일을 한 번만 연다
 async function readSource(){
   const file = curFile;
+  // 미리보기에서 저장 도구를 못 받았지만 저장 시점에 복구됐다면, 원본 시각표를 다시 읽는다.
+  // 이미 도구로 열어 본 파일과 아직 연결이 끊긴 동안에는 같은 정보를 재사용한다.
+  if(srcInfo && srcInfo.file === file && !srcInfo.MB && mbMod) dropSrc();
   if(srcInfo && srcInfo.file === file) return srcInfo;
   if(srcP && srcP.file === file) return srcP.p;
   const p = readSource1(file); srcP = { file, p };
@@ -1675,7 +1678,7 @@ async function saveGhost(){
     // 오류는 코드로만 남긴다(save-err.js). 브라우저·라이브러리의 오류 문장에는 파일 이름·경로가 들어 있을 수 있어 화면 글·진단 글에 옮기지 않는다.
     const E = saveStop ? { code: 'stop', nums: {} } : errOf(e, step), stopped = E.code === 'stop';       // 취소했거나 다른 영상을 넣어 멈춘 경우: 그 뒤에 난 오류(닫힌 파일 읽기 등)는 취소로 본다
     if(!stopped){ console.error(e); window.__serr = String(e && e.stack || e); }                          // 개발자 도구에서만 본다(복사하는 글에는 들어가지 않는다)
-    stage(stopped ? 'save_stop' : 'save_fail', step); job.state = stopped ? 'stop' : 'fail'; job.error = stopped ? '' : E.code; job.errText = stopped ? '' : errText(E.code, E.nums); job.stage = stage; job.sec = +((performance.now() - t0)/1000).toFixed(1);
+    stage(stopped ? 'save_stop' : 'save_fail', step); job.state = stopped ? 'stop' : 'fail'; job.error = stopped ? '' : E.code; job.errText = stopped ? '' : errText(E.code, E.nums); job.stage = step; job.sec = +((performance.now() - t0)/1000).toFixed(1);
     const tr = job.tries[job.tries.length - 1]; if(tr && tr.result === '진행 중') tr.result = stopped ? '취소' : '실패: 오류 코드 ' + E.code;
     if(saveJob === job){                                 // 그 사이 영상을 바꿨으면(새 화면) 앞 저장의 글·실패를 새 화면에 적지 않는다
       const why = tr && E.code === 'verify' && tr.reason ? ' (' + whyText(tr.reason) + ')' : '';

@@ -14,7 +14,7 @@ export default defineConfig({
     { name: 'pc',    testMatch: /(home|build|video-page|video-engine)\.spec\.mjs/, use: { viewport: { width: 1366, height: 768 } } },
     { name: 'phone', testMatch: /(home|video-page)\.spec\.mjs/, use: { ...devices['Pixel 7'], channel: 'msedge', viewport: { width: 360, height: 740 } } },
     // 실제 영상으로 분석·고스트·저장까지 해 보는 긴 테스트. 영상 파일이 필요해서 따로 돌린다: npm run test:video
-    { name: 'video-full', testMatch: /video-(full|quality|review4|review5|review6)\.spec\.mjs/, timeout: 15 * 60_000, retries: 0,
+    { name: 'video-full', testMatch: /video-(full|quality|review4|review5|review6|review7)\.spec\.mjs/, timeout: 15 * 60_000, retries: 0,
       use: { viewport: { width: 1366, height: 768 }, headless: false, launchOptions: { args: ['--enable-unsafe-webgpu', '--enable-features=Vulkan'] } } },
   ],
 });
