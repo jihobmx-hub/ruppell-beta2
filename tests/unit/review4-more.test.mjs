@@ -135,7 +135,7 @@ test('[4차 3순위] preAt·ghostAt 이 쓰는 칸 계산: 마지막 칸은 실�
   c = cellAt((59.5*step + 2.0035)/2, a, n, step, lastT); assert.ok(Math.abs(c.k - 0.5) < 1e-9, '그 사이는 실제 간격으로 나눈다');
   c = cellAt(2.004, a, n, step, lastT); assert.equal(c.k, 1);
   // 마지막 칸이 제 가운데에 있을 때(끝이 칸에 딱 맞는 구간)는 예전과 같다
-  c = cellAt(1.99, 0, 60, step, 59.5*step); assert.equal(c.i, 59); assert.equal(c.k, 0.19999999999999574 > 0 ? c.k : c.k);
+  c = cellAt(1.99, 0, 60, step, 59.5*step); assert.equal(c.i, 59); assert.ok(Math.abs(c.k - 0.2) < 1e-9, '실제 계수 ' + c.k);   // 5차: 자기 자신과 견주던 것을 독립된 기대값(0.2)으로 바꿈
   c = cellAt(10.25*step, 0, 60, step, 59.5*step); assert.equal(c.i, 9); assert.ok(Math.abs(c.k - 0.75) < 1e-9);
 });
 

@@ -36,10 +36,11 @@ export function fileList(){
 }
 const types = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.png':'image/png', '.jpg':'image/jpeg', '.webp':'image/webp' };
 // 확인 화면: 이 폰 브라우저가 보안 연결로 인식하는지, 영상 인코더·장면 알림·클립보드를 쓸 수 있는지를 따로따로 보여 준다. 사이트의 일부가 아니다(이 도구에만 있다).
-export const checkPage = (secure, httpsUrl, finger) => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RUPPELL 폰 확인</title>
+export const checkPage = (secure, httpsUrl, finger, ver = '') => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RUPPELL 폰 확인</title>
 <style>body{font-family:system-ui,sans-serif;background:#0b1220;color:#eaf2ff;margin:0;padding:20px;line-height:1.55}h1{font-size:20px}li{margin:6px 0}b.ok{color:#7ee0a3}b.no{color:#ff9b9b}a.go,button{display:block;width:100%;box-sizing:border-box;margin:14px 0;padding:14px;border-radius:10px;border:0;background:#2f6bff;color:#fff;font-size:17px;text-align:center;text-decoration:none}textarea{width:100%;box-sizing:border-box;height:150px;background:#111a2c;color:#eaf2ff;border:1px solid #33415c;border-radius:8px;padding:8px;font-size:13px}p.n{color:#a9b8d4;font-size:14px}code{background:#111a2c;padding:2px 5px;border-radius:4px;word-break:break-all}</style>
 <h1>RUPPELL 폰 확인 화면</h1>
-<p class="n">${secure ? '보안 연결(https)로 열렸습니다. 아래 네 가지가 모두 "됨"이어야 영상 저장을 시험할 수 있습니다.' : '여기는 <b>연결만 확인하는 주소</b>입니다(경고가 뜨지 않는 일반 연결). 이 화면이 보이면 폰이 컴퓨터에 닿은 것입니다. 일반 연결에서는 영상 인코더·클립보드가 "안 됨"으로 나오는 것이 정상입니다.'}</p>
+<p class="n">시험 버전: <code>${ver || '모름'}</code></p>
+<p class="n">${secure ? '보안 연결(https)로 열렸습니다. 아래는 이 브라우저에 기능이 <b>있는지</b>만 본 것입니다. 실제로 저장이 되는지는 영상을 저장해서 그 파일을 재생해 봐야 압니다.' : '여기는 <b>연결만 확인하는 주소</b>입니다(경고가 뜨지 않는 일반 연결). 이 화면이 보이면 폰이 컴퓨터에 닿은 것입니다. 일반 연결에서는 영상 인코더·클립보드가 "안 됨"으로 나오는 것이 정상입니다.'}</p>
 <ul id="l"></ul>
 <textarea id="t" readonly></textarea>
 <button id="c">위 결과 복사해 보기(클립보드 시험)</button><p class="n" id="cr"></p>
@@ -48,13 +49,23 @@ ${secure ? '<a class="go" href="/video/">영상 분석 열기</a><a class="go" h
 (async () => {
   const R = [];
   const add = (name, ok, note) => { R.push(name + ': ' + (ok ? '됨' : '안 됨') + (note ? ' (' + note + ')' : '')); const li = document.createElement('li'); li.innerHTML = name + ': <b class="' + (ok ? 'ok' : 'no') + '">' + (ok ? '됨' : '안 됨') + '</b>' + (note ? ' <span class="n">(' + note + ')</span>' : ''); document.getElementById('l').appendChild(li); };
-  add('보안 연결로 인식', window.isSecureContext === true, location.protocol.replace(':', ''));
+  const head = t => { R.push('[' + t + ']'); const li = document.createElement('li'); li.style.listStyle = 'none'; li.style.marginTop = '12px'; li.innerHTML = '<b>' + t + '</b>'; document.getElementById('l').appendChild(li); };
+  const secureOk = window.isSecureContext === true;
   let enc = 'VideoEncoder' in window, note = enc ? '' : '기능 없음';
-  if (enc){ try{ const s = await VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: 720, height: 1280, bitrate: 4e6, framerate: 30 }); enc = !!(s && s.supported); note = enc ? 'H.264 720×1280' : 'H.264 720×1280 을 지원하지 않음'; }catch(e){ enc = false; note = '확인 중 오류'; } }
-  add('영상 인코더(저장)', enc, note);
-  add('영상 디코더(바로 풀기)', 'VideoDecoder' in window, '');
-  add('장면 알림', 'requestVideoFrameCallback' in HTMLVideoElement.prototype, '');
-  add('클립보드(복사 단추)', !!(navigator.clipboard && navigator.clipboard.writeText), '실제로 되는지는 아래 단추로');
+  if (enc){ try{ const s = await VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: 720, height: 1280, bitrate: 4e6, framerate: 30 }); enc = !!(s && s.supported); note = enc ? 'H.264 720×1280 한 가지 설정만 물어봄. 실제 저장 크기에서 되는지는 저장해 봐야 압니다' : 'H.264 720×1280 을 지원하지 않는다고 답함'; }catch(e){ enc = false; note = '확인 중 오류'; } }
+  const rvfc = 'requestVideoFrameCallback' in HTMLVideoElement.prototype, dec = 'VideoDecoder' in window;
+  head('저장에 꼭 필요한 것');
+  add('보안 연결로 인식', secureOk, location.protocol.replace(':', ''));
+  add('영상 인코더', enc, note);
+  head('장면 확인(둘 중 하나는 있어야 함)');
+  add('장면 알림(넘기기 저장의 장면 확인)', rvfc, '');
+  add('영상 디코더(대체 경로: 바로 풀기)', dec, '');
+  head('저장과 상관없는 것');
+  add('클립보드(진단 글 복사 단추)', !!(navigator.clipboard && navigator.clipboard.writeText), '안 돼도 저장은 됩니다. 글 상자에서 직접 복사하면 됩니다');
+  const can = secureOk && enc && (rvfc || dec);
+  R.push('저장 시험: ' + (can ? '해 볼 수 있음(된다는 보장은 아님)' : '이 주소에서는 할 수 없음'));
+  { const li = document.createElement('li'); li.style.listStyle = 'none'; li.style.marginTop = '12px'; li.innerHTML = '<b class="' + (can ? 'ok' : 'no') + '">' + (can ? '저장 시험을 해 볼 수 있습니다. 되는지는 실제로 저장해서 파일을 재생해 봐야 압니다.' : (secureOk ? '이 브라우저에서는 저장 시험을 할 수 없습니다. 이 화면 글을 복사해 보내 주세요.' : '여기는 연결 확인용 주소라 저장 시험은 하지 않습니다.')) + '</b>'; document.getElementById('l').appendChild(li); }
+  R.push('시험 버전: ' + document.querySelector('code').textContent);
   R.push('손가락 화면: ' + (matchMedia('(pointer:coarse)').matches ? '예' : '아니오') + ' · 메모리 ' + (navigator.deviceMemory || '모름') + 'GB');
   R.push('브라우저: ' + navigator.userAgent);
   document.getElementById('t').value = 'RUPPELL 폰 확인 ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + '\\n' + R.join('\\n');
@@ -62,6 +73,20 @@ ${secure ? '<a class="go" href="/video/">영상 분석 열기</a><a class="go" h
 })();
 </script></html>`;
 
+// 분석 모델이 "있다"가 아니라 "앱이 기대하는 그 파일인지"를 본다: video/app.js 에 적힌 크기·체크섬(sha256)과 견준다. 조각으로 나눈 모델은 조각 크기와 이어 붙인 체크섬을 본다.
+export function checkModels(){
+  const app = fs.readFileSync(path.join(root, 'video', 'app.js'), 'utf8'), out = [];
+  for (const m of app.matchAll(/name: '([^']+)', url: MODEL_BASE \+ '([^']+)', bytes: (\d+),(?: parts: \[([\d, ]+)\],)? sha: '([0-9a-f]{64})'/g)){
+    const [, name, file, bytes, parts, sha] = m, dirM = path.join(root, 'video', 'models');
+    const names = parts ? parts.split(',').map((_, i) => file + '.part' + (i + 1)) : [file], sizes = parts ? parts.split(',').map(x => Number(x)) : [Number(bytes)];
+    const h = crypto.createHash('sha256'); let note = '', ok = true;
+    names.forEach((n, i) => { const f = path.join(dirM, n); if (!ok) return; if (!fs.existsSync(f)){ ok = false; note = n + ' 파일이 없음'; return; } const b = fs.readFileSync(f); if (b.length !== sizes[i]){ ok = false; note = n + ' 크기가 다름(' + b.length + ' / 기대 ' + sizes[i] + ')'; return; } h.update(b); });
+    if (ok){ ok = h.digest('hex') === sha; note = ok ? names.join(' + ') + ' · 크기와 체크섬이 앱에 적힌 값과 같음' : '체크섬이 앱에 적힌 값과 다름'; }
+    out.push({ name, ok, note });
+  }
+  if (!out.length) out.push({ name: '(목록)', ok: false, note: 'video/app.js 에서 모델 목록을 읽지 못함' });
+  return out;
+}
 function main(){
   const want = process.argv[2] || process.env.PHONE_TEST_HOST || '';
   const all = Object.values(os.networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal).map(a => a.address), homes = all.filter(isHome);
@@ -81,6 +106,8 @@ function main(){
     if (!ok){ console.log('인증서를 만들지 못했습니다(openssl 을 찾지 못함). Claude 에게 "폰 테스트 인증서 만들어 줘"라고 해 주세요.'); process.exit(1); }
     fs.writeFileSync(made, ip);
   }
+  // 시험 버전: 지금 폴더의 커밋(고친 것이 커밋되지 않았으면 '+수정 중'을 붙인다)
+  let ver = '모름'; try{ ver = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: root }).toString().trim() + (execFileSync('git', ['status', '--porcelain', '--', 'video', 'index.html', 'tools'], { cwd: root }).toString().trim() ? ' +수정 중' : ''); }catch(e){}
   const finger = new crypto.X509Certificate(fs.readFileSync(crt)).fingerprint256, files = fileList(), base = 'https://' + ip + ':' + port + '/';
   const models = [...files].filter(f => f.startsWith('/video/models/')).length;
   const guard = (req, res) => {
@@ -93,7 +120,7 @@ function main(){
   const s1 = https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(crt) }, (req, res) => {
     if (!guard(req, res)) return;
     let p = pathOf(req); if (p === null){ res.writeHead(400).end(); return; }
-    if (p === '/check'){ send(req, res, types['.html'], checkPage(true, base, finger)); return; }
+    if (p === '/check'){ send(req, res, types['.html'], checkPage(true, base, finger, ver)); return; }
     if (p.endsWith('/')) p += 'index.html';
     if (!files.has(p)){ res.writeHead(404, { 'content-type': 'text/plain' }).end('not found'); return; }
     const file = path.join(root, p);
@@ -107,13 +134,14 @@ function main(){
   const s2 = http.createServer((req, res) => {
     if (!guard(req, res)) return;
     const p = pathOf(req);
-    if (p === '/' || p === '/check') send(req, res, types['.html'], checkPage(false, base, finger)); else res.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
+    if (p === '/' || p === '/check') send(req, res, types['.html'], checkPage(false, base, finger, ver)); else res.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
   });
   const fail = e => { console.log(e && e.code === 'EADDRINUSE' ? '이미 켜져 있습니다(같은 번호를 쓰는 창이 있음). 그 창을 닫고 다시 실행해 주세요.' : '서버를 켜지 못했습니다: ' + (e && e.code)); process.exit(1); };
   s1.on('error', fail); s2.on('error', fail);
   s1.listen(port, ip, () => s2.listen(port2, ip, () => {
     console.log('폰 확인용 서버를 켰습니다. 이 컴퓨터의 집 네트워크 주소 ' + ip + ' 에서만, 사이트 파일 ' + files.size + '개(분석 모델 ' + models + '개 포함)만 내줍니다.');
-    if (!models) console.log('※ video/models 폴더에 분석 모델이 없습니다. 이대로는 폰에서 분석이 되지 않습니다.');
+    console.log('시험 버전: ' + ver);
+    for (const m of checkModels()) console.log((m.ok ? '  모델 확인됨: ' : '  ※ 모델 문제: ') + m.name + ' — ' + m.note);
     console.log('');
     console.log('1) 연결 확인(경고 없음)  http://' + ip + ':' + port2 + '/');
     console.log('2) 보안 연결 확인        ' + base + 'check');

@@ -55,7 +55,7 @@ test('1순위: 가짜 오류(파일 이름·빈칸 있는 경로·숫자 표식)
   expect(r1.saved.path).toContain('넘기기');
   let d = await diag(page);
   clean('① 성공한 뒤', d.t, d.box, d.screen, await page.locator('#saveI').textContent());
-  expect(d.t, d.t).toContain('] 성공'); expect(d.t, d.t).toContain('바로 풀기 못 씀(바로 풀기를 확인하는 중에 오류)');
+  expect(d.t, d.t).toContain('] 파일을 만들어 내려받기 요청함'); expect(d.t, d.t).toContain('바로 풀기 못 씀(바로 풀기를 확인하는 중에 오류)');
   // ② 인코더를 시작할 때 오류 → 실패
   await countDownloads(page);
   await page.evaluate(m => { window.__boom = { where: 'start', msg: m }; window.__boomHit = 0; }, MSG[1]);
@@ -115,7 +115,7 @@ for (const [kind, why] of [['없음', '장면 알림 기능 없음'], ['무응�
     expect(await page.evaluate(() => [window.__dl, window.__saved, window.__saveFail]), '내려받은 횟수·성공 기록·오류 코드').toEqual([0, null, 'verify']);
     await expect(page.locator('#saveT')).toContainText('저장하지 않았습니다'); await expect(page.locator('#saveT')).toContainText(why);
     const d = await diag(page);
-    expect(d.t, d.t).toContain('실패'); expect(d.t, d.t).toContain('오류 코드 verify'); expect(d.t, d.t).not.toContain('] 성공'); expect(d.t, d.t).toContain('인코더에 넣음 0');
+    expect(d.t, d.t).toContain('실패'); expect(d.t, d.t).toContain('오류 코드 verify'); expect(d.t, d.t).not.toContain('] 파일을 만들어 내려받기 요청함'); expect(d.t, d.t).toContain('인코더에 넣음 0');
     fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, 'nofr-' + kind + '-diag.txt'), d.t);
   });
 }
@@ -224,15 +224,16 @@ async function poseSync(page, lab, src, query, out){
     const errs = rows.map(x => ({ code: x.code, d: x.d, e: (x.dx - bias)/k*(x.t < TM ? 1 : -1) }));
     return { n: rows.length, max: Math.max(...errs.map(x => Math.abs(x.e))), mean: m(errs.map(x => x.e)), worst: errs.sort((p, q) => Math.abs(q.e) - Math.abs(p.e)).slice(0, 3).map(x => [x.code, +x.d.toFixed(4), +(x.e*1000).toFixed(1)]) };
   };
-  return { judge, path: r.saved.path, frames: O.frames.length, src: S.frames.length };
+  return { judge, path: r.saved.path, direct: r.saved.direct, grid: r.saved.grid, frames: O.frames.length, src: S.frames.length };
 }
-for (const [name, query, label] of [['p1080-vfr', '', '바로 풀기'], ['p1080-vfr', '?save=seek', '넘기기(시각표)'], ['p720-30', '?save=grid', '넘기기(고른 간격)']]){
+// 5차: 경로 이름 전체와 최종 저장 방식(direct·grid)을 함께 확인한다(예전에는 '넘기기'까지만 봐서 두 넘기기 방식이 뒤바뀌어도 통과했다)
+for (const [name, query, label, direct, grid] of [['p1080-vfr', '', '바로 풀기', true, false], ['p1080-vfr', '?save=seek', '넘기기(시각표)', false, false], ['p720-30', '?save=grid', '넘기기(고른 간격)', false, true]]){
   test('3순위: 저장 파일의 그림에서 읽은 관절 위치가 그 장면이 보이는 시간의 가운데와 맞는다 — ' + label + ' · ' + name, async ({ page, context }) => {
     const lab = await context.newPage(), src = await source(lab, name);
     const R = await poseSync(page, lab, src, query, path.join(OUT, 'pose-' + name + '-' + (query.slice(6) || 'direct') + '.mp4'));
     const j = R.judge(), late = R.judge(1/30), early = R.judge(-1/30);
     console.log('  관절 시각 [' + label + ' · ' + name + '] 경로 ' + R.path + ' · 잰 장면 ' + j.n + '/' + R.frames + ' · 가장 큰 차이 ' + (j.max*1000).toFixed(2) + 'ms · 평균 ' + (j.mean*1000).toFixed(2) + 'ms · 큰 순서 [원본 번호, 장면 길이, 차이ms] ' + JSON.stringify(j.worst) + ' · 한 칸(33ms) 밀어 보면 ' + (late.max*1000).toFixed(1) + 'ms / ' + (early.max*1000).toFixed(1) + 'ms');
-    expect(R.path).toContain(label.split('(')[0]); expect(R.frames).toBe(R.src);
+    expect([R.path, R.direct, R.grid], '경로 이름 · 바로 풀기인가 · 고른 간격인가').toEqual([label, direct, grid]); expect(R.frames).toBe(R.src);
     expect(j.n, '잰 장면 수').toBeGreaterThan(R.src*0.7);
     expect(j.max, '관절 시각 차이(초). 큰 순서: ' + JSON.stringify(j.worst)).toBeLessThan(TOL); expect(Math.abs(j.mean), '관절 시각 차이의 평균(초)').toBeLessThan(TOL_MEAN);
     // 검사 자체의 확인: 관절 시각이 한 칸(1/30초) 밀린 것으로 보면 반드시 걸려야 한다

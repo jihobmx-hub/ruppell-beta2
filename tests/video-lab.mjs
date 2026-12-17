@@ -59,7 +59,11 @@ export async function openInApp(page, file, query = ''){
   await page.locator('#trim').waitFor({ state: 'visible', timeout: 10 * 60_000 });
   const t0 = Date.now();
   await page.locator('#go').click();
-  await page.locator('#saveC').waitFor({ state: 'visible', timeout: 30 * 60_000 });
+  // 분석이 끝나기를 기다린다. 앱 오류가 나면 제한 시간까지 기다리지 않고 바로 알린다(5차: 4차 때 15분씩 기다리다 실패했다).
+  await page.waitForFunction(() => window.__lerrShort || window.__aerr || !document.getElementById('saveC').hidden, null, { timeout: 30 * 60_000 });
+  const bad = await page.evaluate(() => window.__lerrShort || window.__aerr || '');
+  if (bad) throw new Error('앱 오류로 분석이 끝나지 않았습니다: ' + bad);
+  await page.locator('#saveC').waitFor({ state: 'visible', timeout: 60_000 });
   return { analyzeSec: +((Date.now() - t0) / 1000).toFixed(1) };
 }
 export async function setOverlays(page, on){

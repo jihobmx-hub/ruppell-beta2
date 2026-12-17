@@ -270,7 +270,7 @@ test('진단 정보: 원본·경로·배속·저장 결과가 글로 나오고, 
   expect(r.error, r.error).toBeUndefined();
   await page.locator('#saveD').click();
   const t = await page.evaluate(() => window.__diagText);
-  for (const w of ['원본 크기: 720×1280', '원본 fps: 120', '실제로 재서 확인', '파일의 첫 장면 0.0050초', '넘기기(시각표)', '0.5배', '[저장 작업 1번] 성공', '60fps', '1번째로 넣은 영상']) expect(t, t).toContain(w);
+  for (const w of ['원본 크기: 720×1280', '원본 fps: 120', '실제로 재서 확인', '파일의 첫 장면 0.0050초', '넘기기(시각표)', '0.5배', '[저장 작업 1번] 파일을 만들어 내려받기 요청함', '60fps', '1번째로 넣은 영상']) expect(t, t).toContain(w);
   expect(t, t).toMatch(/계획 (\d+) · 인코더에 넣음 \1 · 확인 성공 \1 · 확인 실패 0 /);      // 계획한 장면을 모두 확인하고 저장했다
   expect(t).not.toContain('spec-p720'); expect(t).not.toContain('.mp4'); expect(t).not.toMatch(/[A-Za-z]:[\\/]/);
   expect(t, '좌표 같은 숫자 묶음이 없어야 한다').not.toMatch(/\[\s*-?\d+(\.\d+)?\s*,/);
@@ -330,7 +330,7 @@ test('장면 확인이 계속 틀리면 저장 파일을 내려 주지 않는다
   await expect(page.locator('#saveT')).toContainText('저장하지 않았습니다');
   await page.locator('#saveD').click();
   const t = await page.evaluate(() => window.__diagText);
-  expect(t, t).toContain('[저장 작업 2번] 실패'); expect(t, t).not.toContain('] 성공');
+  expect(t, t).toContain('[저장 작업 2번] 실패'); expect(t, t).not.toContain('] 파일을 만들어 내려받기 요청함');
   expect(t, t).toMatch(/시도 1: 넘기기\(시각표\)/); expect(t, t).toMatch(/시도 2: 넘기기\(고른 간격\)/);
   expect(t, t).toMatch(/확인 실패 [1-9]/);
   fs.writeFileSync(path.join(OUT, 'vfail-diag.txt'), t);
@@ -347,7 +347,7 @@ test('다른 영상을 넣으면 앞 영상의 저장 결과·진단이 지워�
   await page.locator('#saveD').click();
   const t = await page.evaluate(() => window.__diagText);
   expect(t, t).toContain('2번째로 넣은 영상'); expect(t, t).toContain('아직 저장하지 않음'); expect(t, t).toContain('원본 크기: 2160×3840');
-  expect(t, t).not.toContain('성공'); expect(t, t).not.toContain('720×1280 · 장면');
+  expect(t, t).not.toContain('성공'); expect(t, t).not.toContain('내려받기 요청함'); expect(t, t).not.toContain('720×1280 · 장면');
   // 화질을 잇달아 바꾼다: 늦게 끝난 앞 계산이 마지막 안내를 덮으면 안 된다
   for (let n = 0; n < 5; n++){
     await page.evaluate(() => { const q = document.getElementById('saveQ'); for (const v of ['max', 'normal', 'max', 'normal', 'high']){ q.value = v; q.dispatchEvent(new Event('change')); } });
@@ -436,6 +436,8 @@ test('진단 정보 복사: 복사가 되면 "복사했습니다", 복사가 막
   const lab = await context.newPage(), src = await source(lab, 'p720-30');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.bringToFront(); await openInApp(page, src);
+  // 5차: 원본 정보(크기·fps)를 다 읽은 뒤에 진단 글을 뜬다. 읽기 전에 누르면 '원본 크기:' 줄이 아직 없어 가끔 실패했다(전체 4회차에서 1번. 앱이 틀린 것이 아니라 검사가 일찍 누른 것)
+  await expect.poll(() => page.evaluate(() => window.__savePlan && window.__savePlan.real)).toBeGreaterThan(0);
   await page.locator('#saveD').click();
   await expect(page.locator('#saveD')).toHaveText('복사했습니다');
   const t = await page.evaluate(() => window.__diagText);

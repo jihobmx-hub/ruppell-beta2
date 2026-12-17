@@ -76,8 +76,26 @@ export function buildSegs(T){
 //   라이더를 골랐을 때: 고른 구간 + 그 구간과 이어지는 구간(sameRider)만 남긴다. 이어지지 않는 구간은 남기지 않는다(선을 그리지 않는다).
 //     (3차까지는 "한 명만 본 장면(riders === 1)이 양쪽에 있으면 남김"이었다. 4차에서 없앴다: 그것은 같은 선수라는 근거가 아니다.)
 //   고르지 않았을 때: 자전거와 두 번 이상 같이 잡힌 구간 + 그와 이어지는 구간.
-export function chooseSegs(segs, iS, T){
-  const root = iS >= 0 ? (segs.find(g => g.a <= iS && iS <= g.b) || segs.find(g => g.a <= iS + 10 && iS - 10 <= g.b)) : null;   // 고른 사람이 들어 있는 구간
+// pick: 직접 고를 때 누른 자리 { x, y }(T 의 좌표와 같은 단위). 없으면 자리 근거 없이 판단한다.
+// 직접 골랐을 때(iS >= 0)의 기준 구간(root):
+//   ① 고른 장면이 들어 있는 구간. 단, 누른 자리(pick)를 알면 그 장면의 자세가 누른 자리에 있어야 한다.
+//   ② 고른 장면에서는 자세를 못 잡았을 때: 가까운 장면(앞뒤 10칸 안)에서 "누른 자리에 있던" 구간이 하나뿐이면 그 구간(5차). 누른 자리라는 독립된 근거가 있을 때만이다.
+//      앞뒤에 후보가 있다는 것만으로는 고르지 않는다(먼저 나온 쪽·가까운 쪽을 임의로 정하지 않는다).
+//   ③ 그래도 없으면 아무 구간도 남기지 않는다. 자동 규칙으로 돌아가지 않는다(5차: 고른 사람을 못 찾았는데 다른 사람에게 선을 넘기지 않으려고). 다시 고르게 안내하는 것은 app.js.
+export function chooseSegs(segs, iS, T, pick){
+  let root = null;
+  if(iS >= 0){
+    // 누른 자리에 있는가: 몸통 상자의 가운데에서 1.5R 안(R 은 몸 크기. 머리·자전거를 눌러도 들어오고, 화면 반대쪽 사람은 들어오지 않는다)
+    const at = i => { const b = boxOf(T[i]); return Math.hypot(b.x - pick.x, b.y - pick.y) <= 1.5*b.R; };
+    root = segs.find(g => g.a <= iS && iS <= g.b) || null;
+    // 고른 장면에 자세가 잡혔더라도 그것이 "누른 자리의 사람"이 아니면 기준으로 삼지 않는다(사람 찾기가 누른 자리에서 아무도 못 찾았을 때, 자세 추정이 화면의 다른 사람을 잡아 오는 일이 있다. 5차 실제 영상 검사에서 드러남)
+    if(root && pick && !at(iS)) root = null;
+    else if(!root && pick){
+      const c = segs.filter(g => g.a <= iS + 10 && iS - 10 <= g.b).filter(g => at(g.b < iS ? g.b : g.a));
+      if(c.length === 1 || (c.length === 2 && sameRider(T, c[0].b, c[1].a))) root = c[0];
+    }
+    if(!root){ segs.forEach(g => g.keep = false); return null; }
+  }
   if(root || segs.some(g => g.pairs >= 3)){
     // 직접 골랐을 때(4차): 고른 구간에서 시작해 "이어지는 구간"만 남긴다. 떨어진 구간은 앞뒤에 한 명씩만 보였더라도 같은 선수라는 근거가 아니다
     //   (앞 선수가 나가고 다른 선수가 들어와도 장면마다 한 명씩이다) → 남기지 않는다. 그 구간의 선수는 다시 고르거나, 혼자 찍힌 영상이면 고르지 않고 자동으로 둔다.
@@ -92,7 +110,39 @@ export function chooseSegs(segs, iS, T){
   }else segs.forEach(g => g.keep = true);
   return root;
 }
-// 짧게 놓친 곳 잇기: 8장면까지, 앞뒤가 같은 사람일 때만(sameRider). 4장면 이상은 앞뒤 모양도 비슷해야 한다(도는 중이면 잇지 않는다).
+// 사람 찾기 결과(boxes: { name: 'person'|'bicycle', score, x, y, w, h })에서 라이더를 고른다. app.js 의 pickRider 가 쓴다(화면을 만지지 않는 순수 계산).
+//   hint: 직접 고를 때 누른 자리 { x, y }. 있으면 "그 자리에 있는" 사람(또는 자전거)만 고른다.
+//         그 자리에 아무도 없으면 아무도 고르지 않는다({ person: null, bike: null, lost: true }). 멀리 있는 다른 사람으로 돌리지 않는다(5차).
+//   hint 가 없으면(자동) 사람+자전거가 가장 그럴듯한 쌍 → 자전거만 → 사람만 순서로 고른다(예전과 같다).
+const cenB = b => ({ x: b.x + b.w/2, y: b.y + b.h/2 });
+export function pickFrom(boxes, hint){
+  const people = boxes.filter(b => b.name === 'person'), bikes = boxes.filter(b => b.name === 'bicycle');
+  const bikeOf = p => { let bb = null, bd = 1e9; for(const b of bikes){ const pc = cenB(p), bc = cenB(b), d = Math.hypot(pc.x-bc.x, pc.y-bc.y), m = Math.max(p.w, p.h, b.w, b.h); if(d <= m*1.3 && d < bd){ bd = d; bb = b; } } return bb; };
+  if(hint){
+    const nearOf = list => list.map(p => ({ p, d: Math.hypot(cenB(p).x - hint.x, cenB(p).y - hint.y) / Math.max(p.w, p.h) })).sort((a, b) => a.d - b.d)[0];
+    const near = nearOf(people);
+    if(near && near.d < 0.8) return { person: near.p, bike: bikeOf(near.p) };
+    // 사람 대신 자전거를 눌렀을 수 있다: 누른 자리에 자전거가 있으면 그 자전거와 그 자전거에 탄 사람
+    const nb = nearOf(bikes);
+    if(nb && nb.d < 0.8){
+      let pp = null, pd = 1e9; for(const p of people){ const pc = cenB(p), bc = cenB(nb.p), d = Math.hypot(pc.x-bc.x, pc.y-bc.y), m = Math.max(p.w, p.h, nb.p.w, nb.p.h); if(d <= m*1.3 && d < pd){ pd = d; pp = p; } }
+      return { person: pp, bike: nb.p };
+    }
+    return { person: null, bike: null, lost: true };
+  }
+  let best = null;
+  for(const p of people) for(const b of bikes){
+    const pc = cenB(p), bc = cenB(b), d = Math.hypot(pc.x-bc.x, pc.y-bc.y), m = Math.max(p.w, p.h, b.w, b.h);
+    if(d > m * 1.3) continue;
+    const sc = p.score + b.score + Math.sqrt(p.w*p.h) / 400 - d / m * 0.3;
+    if(!best || sc > best.s) best = { s: sc, person: p, bike: b };
+  }
+  if(best) return best;
+  const bike = bikes.slice().sort((a,b) => b.score - a.score)[0] || null;
+  if(bike) return { person: null, bike };
+  const person = people.filter(p => p.score > 0.4).sort((a,b) => b.w*b.h - a.w*a.h)[0] || null;
+  return { person, bike: null };
+}
 export function fillGaps(T){
   const n = T.length;
   for(let i = 1; i < n; i++){

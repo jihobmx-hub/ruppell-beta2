@@ -79,7 +79,7 @@ export function planSave(src, span, qKey, sp){
 export function canDirect(info, env){
   if(!(info && info.track && info.canDecode && !info.hdr && info.times)) return false;
   if(env.forced === 'seek' || env.forced === 'grid') return false;
-  if(env.forced === 'direct') return true;
+  if(env.forced === 'direct' && env.test) return true;   // 시험 환경(env.test: 이 컴퓨터 안에서 연 시험 주소)에서만 강제한다. 일반 접속에서는 ?save=direct 가 폰의 큰 원본 제한과 사전 확인을 건너뛰지 못한다(5차)
   if(info.directBad) return false;
   // 마지막 수단(4차): 넘기기로는 장면을 확인할 수 없다는 것이 드러난 뒤에만(env.lastResort). 폰·작은 메모리 기기에서도 원본이 크지 않으면(약 1080p 까지) 바로 풀기를 쓴다.
   //   바로 풀기는 장면을 파일 시각으로 직접 찾으므로 확인 없이 넣는 장면이 없다. 큰 원본(4K)은 메모리 걱정 때문에 여전히 쓰지 않는다.
@@ -113,9 +113,16 @@ export async function fitPlan(plan, can){
 // 저장을 확정한다: 경로(바로 풀기/넘기기) → 장면 목록·fps → 인코더가 받는 크기 → 비트레이트 → 예상 용량. 인코더는 이 결과로만 만든다.
 //   io.checkDirect(plan): 바로 풀기가 화면과 같은 그림을 주는지 실제로 확인한다('' 이면 통과, 아니면 save-err.js 의 코드 d_…). 코드가 아닌 것(오류 문장 등)이 와도 d_error 로 바꿔 담는다. 저장 전 안내에서는 넣지 않는다(앞선 확인 결과 info.directBad 를 쓴다).
 //   io.can(p): 위 fitPlan 과 같다. 없으면 크기를 낮추지 않는다.
+// 한 번의 저장에서 써 본 방식을 적어 둔다. 이미 버린 방식을 같은 조건으로 되풀이하지 않고, 모두 max 번(기본 3)까지만 해 본다(5차: 예전에는 네 번째 시도가 가능했고, 실패한 고른 간격을 다시 하기도 했다).
+//   route: 'direct'(바로 풀기) | 'table'(넘기기·시각표) | 'grid'(넘기기·고른 간격).  enter(route) 가 false 면 더 해 보지 않는다.
+export function routeGuard(max = 3){
+  const seen = [];
+  return { seen, enter(route){ if(seen.includes(route) || seen.length >= max) return false; seen.push(route); return true; } };
+}
+export const routeOf = (direct, plan) => direct ? 'direct' : plan.grid ? 'grid' : 'table';
 export async function settle(info, span, qKey, sp, env, io = {}){
   let direct = canDirect(info, env), plan = planFor(info, span, qKey, sp, direct), changed = false;
-  if(direct && io.checkDirect && env.forced !== 'direct'){
+  if(direct && io.checkDirect && !(env.test && env.forced === 'direct')){
     const bad = await io.checkDirect(plan);
     if(bad){
       // 확인 결과를 영상 정보에 적어 둔다 → 다음부터는 저장 전 안내도 넘기기 기준으로 계산한다(안내와 실제가 어긋나지 않게)
