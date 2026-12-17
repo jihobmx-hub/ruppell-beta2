@@ -70,7 +70,7 @@ export async function setOverlays(page, on){
   for (const id of ['tBody', 'tGaze', 'tGhost']) await page.locator('#' + id).evaluate((el, want) => { if (el.checked !== want) el.click(); }, on);
 }
 // 저장 단추를 눌러 mp4 를 받는다. o: { speed: '0.5'|'0.25'|'1', quality: 'normal'|'high'|'max' }
-// 저장 속도를 고른다. 화면에는 0.5배·0.25배만 있다. 1배는 내부 계산을 확인하는 시험에서만 쓰므로, 시험이 그 칸을 잠깐 만들어 넣는다(사용자 화면에는 없다).
+// 저장 속도를 고른다. 화면에는 1배·0.5배·0.25배가 있다(1배는 2026-12-17 에 다시 넣음). 화면에 없는 값을 주면 시험용 칸을 잠깐 만들어 넣는다.
 export async function pickSpeed(page, v){
   await page.locator('#saveSp').evaluate((el, v) => { if(![...el.options].some(o => o.value === v)){ const o = document.createElement('option'); o.value = v; o.textContent = v + '배(시험)'; el.appendChild(o); } }, String(v));
   await page.locator('#saveSp').selectOption(String(v));

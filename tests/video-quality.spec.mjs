@@ -290,11 +290,13 @@ const countDownloads = page => page.evaluate(() => {
   HTMLAnchorElement.prototype.click = function(){ if (this.download) window.__dl++; return click.call(this); };
 });
 
-test('저장 속도는 0.5배와 0.25배 둘뿐이다. 30fps 원본: 0.5배는 15fps, 0.25배는 7.5fps, 장면 수는 원본 그대로', async ({ page, context }) => {
+test('저장 속도는 1배·0.5배·0.25배 셋이다. 30fps 원본: 1배는 30fps, 0.5배는 15fps, 0.25배는 7.5fps, 장면 수는 원본 그대로', async ({ page, context }) => {
   const lab = await context.newPage(), src = await source(lab, 'p720-30'), S = await inspect(lab, src);
   await page.bringToFront(); await openInApp(page, src);
-  expect(await page.locator('#saveSp option').evaluateAll(o => o.map(x => x.value).sort())).toEqual(['0.25', '0.5']);
-  for (const [sp, fps] of [['0.5', 15], ['0.25', 7.5]]){
+  // 2026-12-17: 1배를 다시 넣었다(대표 결정. 아이폰이 슬로모션을 이미 느린 30fps 파일로 넘겨줘서, 더 느리게 하지 않고 선만 입혀 저장할 길이 필요했다). 기대값을 느슨하게 한 것이 아니라 칸이 하나 늘었고, 1배도 같은 기준(장면 수·겹침·길이)으로 검사한다.
+  expect(await page.locator('#saveSp option').evaluateAll(o => o.map(x => x.value).sort())).toEqual(['0.25', '0.5', '1']);
+  expect(await page.locator('#saveSp option').evaluateAll(o => o.map(x => x.textContent))).toEqual(['1배(영상 그대로)', '0.5배', '0.25배']);
+  for (const [sp, fps] of [['1', 30], ['0.5', 15], ['0.25', 7.5]]){
     await page.bringToFront();
     const f = path.join(OUT, 'p720-30-norepeat-x' + sp + '.mp4'), r = await saveFromApp(page, f, { speed: sp, quality: 'high' });
     expect(r.error, r.error).toBeUndefined();

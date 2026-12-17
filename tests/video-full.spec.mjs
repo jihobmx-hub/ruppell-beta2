@@ -17,8 +17,9 @@ test('영상 넣기 → 분석 → 고스트 → mp4 저장', async ({ page }) =
   await page.locator('#go').click();
   await expect(page.locator('#saveC')).toBeVisible({ timeout: 10 * 60_000 });    // 분석이 끝나면 저장 칸이 뜬다
   await expect(page.locator('#tGhost')).toBeChecked();
-  // 3차 검토(2026-12-16): 저장 속도는 0.5배·0.25배만 있다(1배 칸은 없앴다)
-  expect(await page.locator('#saveSp option').evaluateAll(o => o.map(x => x.value).sort())).toEqual(['0.25', '0.5']);
+  // 저장 속도: 1배·0.5배·0.25배(3차에 1배를 없앴다가 2026-12-17 아이폰 시험 뒤 대표 결정으로 다시 넣었다. 처음 고른 값은 0.5배)
+  expect(await page.locator('#saveSp option').evaluateAll(o => o.map(x => x.value).sort())).toEqual(['0.25', '0.5', '1']);
+  expect(await page.locator('#saveSp').inputValue()).toBe('0.5');
   await page.locator('#saveSp').selectOption('0.5');
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 5 * 60_000 }),
