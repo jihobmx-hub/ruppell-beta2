@@ -183,7 +183,10 @@ test('저장 도구 받기가 한 번 끊기면 한 번 더 받아 저장한다(
   await p2.route(u => u.href.startsWith(MB_URL), r => { asked2++; return r.abort('connectionreset'); });
   await p2.bringToFront(); await openInApp(p2, src);
   await countDownloads(p2);
-  asked2 = 0;   // 저장을 누른 뒤의 요청만 센다(분석이 끝났을 때 원본 정보를 읽으면서도 한 차례 받아 본다)
+  // 분석이 끝났을 때 원본 정보를 읽으면서도 받아 본다(1초 뒤 한 번 더). 그 요청이 다 끝난 뒤에 0 으로 맞춘다.
+  //   (2026-12-18: 기다리지 않고 0 으로 맞췄더니, 컴퓨터가 느릴 때 앞의 "한 번 더"가 저장을 누른 뒤에 도착해 3번으로 세어졌다. 기준 "저장 한 번에 많아야 두 번"은 그대로다.)
+  for(let prev = -1; prev !== asked2;){ prev = asked2; await p2.waitForTimeout(2500); }
+  asked2 = 0;   // 저장을 누른 뒤의 요청만 센다
   const r2 = await saveFromApp(p2, path.join(OUT, 'mb-fail.mp4'), { speed: '0.5', quality: 'high' });
   expect(r2.error, '저장이 실패로 끝나야 한다').toBeTruthy();
   expect(await p2.evaluate(() => [window.__dl, window.__job.state, window.__saveFail, !!window.__saved])).toEqual([0, 'fail', 'nolib', false]);
