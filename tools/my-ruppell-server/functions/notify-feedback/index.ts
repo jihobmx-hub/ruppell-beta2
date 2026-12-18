@@ -41,7 +41,7 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           from: FROM, to: [r.email],
           subject: '[RUPPELL] 피드백이 도착했습니다',
-          text: `${r.student} 강습생의 "${r.title}" 영상에 헤드 코치의 피드백이 도착했습니다.\n\n마이 루펠에 로그인하면 볼 수 있습니다.\n\n이 메일은 보내기 전용입니다.\nRUPPELL BMX TEAM`,
+          text: `${r.student} 강습생의 "${r.title}" 영상에 헤드 코치의 피드백이 도착했습니다.\n\nMY RUPPELL에 로그인하면 볼 수 있습니다.\n\n이 메일은 보내기 전용입니다.\nRUPPELL BMX TEAM`,
         }),
       })
       if (res.ok) sent++

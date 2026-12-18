@@ -145,4 +145,3 @@ a.item:hover{background:var(--panel)}
 .fbk b{color:var(--muted)}
 .step>i:only-child{font-style:normal;font-weight:700}
 .stu .nm .mini{background:none;border:0;padding:0;color:var(--muted);font:inherit;font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.nav .hm{color:var(--muted);font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;margin-left:12px}

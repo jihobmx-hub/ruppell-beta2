@@ -1,4 +1,4 @@
-/* 마이 루펠 화면 시안. 저장소·로그인 없이 화면 흐름만 보여 준다. 아래 이름·숫자는 모두 예시다. */
+/* MY RUPPELL 화면. 로그인하면 실제 자료를 쓴다. 파일 안의 이름·숫자는 내 컴퓨터에서 화면을 볼 때만 쓰는 예시다. */
 (function () {
   'use strict';
 
@@ -139,7 +139,7 @@
   function saveLeft(id) { render(); return sb.rpc('admin_set_left', { p_id: id, p_left: stu(id).left }).then(fail('저장하지 못했습니다.')).then(null, reload); }
   /* 예시 화면 띠(보는 사람 바꾸기)는 내 컴퓨터에서만 쓴다. 실제 사이트에서는 없앤다. */
   var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-  function band(show) { var el = document.querySelector('.demo'); if (!el) return; if (LOCAL) el.hidden = !show; else el.remove(); }
+  function band(show) { var el = document.querySelector('.demo'); if (!el) return; if (LOCAL && /[?&]demo=1(&|$)/.test(location.search)) el.hidden = !show; else el.remove(); }
   /* 영상 분석 화면(../video/)이 헤드 코치인지 알아보는 표시. 자료를 지키는 잠금이 아니라 문패다(자료 잠금은 데이터베이스가 한다). */
   function coach(on) { try { if (on) localStorage.setItem('ruppell-coach', '1'); else localStorage.removeItem('ruppell-coach'); } catch (e) {} }
   function goLive() {
@@ -158,7 +158,10 @@
   function goDemo() {
     LIVE = false; band(true); coach(false);
     var d = JSON.parse(DEMO); Object.keys(d).forEach(function (k) { S[k] = d[k]; });
-    setRole('guest');
+    S.role = 'guest';
+    /* 홈페이지의 회원가입 단추로 바로 들어온 주소(#join)는 그대로 연다 */
+    if (ROUTES.guest[location.hash.replace(/^#/, '').split('/')[0]]) render(); else go(HOME.guest);
+    window.scrollTo(0, 0);
   }
 
   var app = document.getElementById('app');
@@ -193,22 +196,23 @@
   function onKids() { return S.myKids.map(stu).filter(isOn); }
 
   var MENUS = {
-    guest: [['#login', '로그인'], ['#join', '첫 가입']].concat(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? [['#invite', '초대 링크']] : []),
-    member: [['#my', '마이 루펠'], ['#upload', '영상 올리기'], ['#me', '내 정보']],
+    guest: [['#login', '로그인'], ['#join', '회원가입']].concat(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? [['#invite', '초대 링크']] : []),
+    member: [['#my', 'MY RUPPELL'], ['#upload', '영상 올리기'], ['#me', '내 정보']],
     admin: [['#a-list', '강습생 명단'], ['#a-att', '출석부'], ['#a-inbox', '받은 영상'], ['../video/', '영상 분석'], ['#me', '내 정보']]
   };
 
   /* ── 로그인 전 ── */
   function vLogin() {
-    return '<div class="in narrow"><div class="vh"><h1 class="h1">마이 루펠</h1>' +
+    return '<div class="in narrow"><div class="vh"><h1 class="h1">MY RUPPELL</h1>' +
       '<p class="sub">남은 강습 횟수와 헤드 코치의 영상 피드백을 여기서 확인합니다.</p></div>' +
-      '<div class="stack"><button class="btn kakao full" data-act="login" data-p="kakao">카카오로 시작하기</button>' +
-      '<button class="btn google full" data-act="login" data-p="google">구글로 시작하기</button></div>' +
+      '<div class="stack"><button class="btn kakao full" data-act="login" data-p="kakao">카카오로 로그인</button>' +
+      '<button class="btn google full" data-act="login" data-p="google">구글로 로그인</button>' +
+      '<a class="btn dk full" href="#join">회원가입</a></div>' +
       '<p class="hint">루펠은 비밀번호를 받거나 보관하지 않습니다. 카카오·구글이 본인 확인만 해 줍니다.</p></div>';
   }
   function vJoin() {
     var w = S.joinWho;
-    var h = '<div class="in narrow"><div class="vh"><h1 class="h1">처음 오셨습니까</h1>' +
+    var h = '<div class="in narrow"><div class="vh"><h1 class="h1">회원가입</h1>' +
       '<p class="sub">누가 쓰는 계정인지 골라 주십시오.</p></div>' +
       '<div class="tabs col" role="tablist">' +
       '<button type="button" data-who="self" aria-selected="' + (w === 'self') + '">배우는 본인 · 만 14세 이상</button>' +
@@ -225,8 +229,10 @@
         '<p class="hint">자녀가 여러 명이면 초대 링크를 자녀마다 하나씩 받습니다.</p></div>';
     }
     if (w === 'kid') return h + '<div class="stack"><button class="btn dk full" data-who="parent">보호자로 가입하기</button></div></div>';
-    h += '<div class="stack"><label class="check"><input type="checkbox"><span>이름과 로그인 정보(이메일)를 수집·보관하는 데 동의합니다. <a href="#privacy" class="lk">개인정보 처리방침</a></span></label>' +
-      '<button class="btn full" data-act="login">가입하고 시작하기</button></div></div>';
+    h += '<div class="stack"><label class="check"><input type="checkbox" id="agree"><span>이름과 로그인 정보(이메일)를 수집·보관하는 데 동의합니다. <a href="#privacy" class="lk">개인정보 처리방침</a></span></label>' +
+      '<button class="btn kakao full" data-act="login" data-p="kakao" data-need="1">카카오로 회원가입</button>' +
+      '<button class="btn google full" data-act="login" data-p="google" data-need="1">구글로 회원가입</button>' +
+      '<p class="hint">가입한 뒤 헤드 코치가 보낸 초대 링크를 누르면 강습생이 연결됩니다.</p></div></div>';
     return h;
   }
   function vInvite() {
@@ -244,9 +250,9 @@
   function vMy() {
     var kids = S.myKids.map(stu);
     var k = stu(S.kid) || kids[0];
-    if (!k) return '<div class="in narrow"><div class="vh"><h1 class="h1">마이 루펠</h1></div><div class="box"><h2 class="h2">아직 연결된 강습생이 없습니다</h2><p class="sub">헤드 코치가 보내 드린 초대 링크를 누르면 연결됩니다. 링크를 받지 못했으면 헤드 코치에게 말씀해 주십시오.</p></div></div>';
+    if (!k) return '<div class="in narrow"><div class="vh"><h1 class="h1">MY RUPPELL</h1></div><div class="box"><h2 class="h2">아직 연결된 강습생이 없습니다</h2><p class="sub">헤드 코치가 보내 드린 초대 링크를 누르면 연결됩니다. 링크를 받지 못했으면 헤드 코치에게 말씀해 주십시오.</p></div></div>';
     var vs = S.videos.filter(function (v) { return v.sid === k.id; });
-    var h = '<div class="in"><div class="vh"><h1 class="h1">마이 루펠</h1></div>';
+    var h = '<div class="in"><div class="vh"><h1 class="h1">MY RUPPELL</h1></div>';
     if (kids.length > 1) {
       h += '<div class="tabs" role="tablist">' + kids.map(function (x) {
         return '<button type="button" data-kid="' + x.id + '" aria-selected="' + (x.id === k.id) + '">' + esc(x.name) + '</button>';
@@ -273,7 +279,7 @@
   function vUpload() {
     var kids = onKids();
     if (!kids.length) return vMy();
-    return '<div class="in narrow"><div class="vh"><nav class="crumb"><a href="#my">마이 루펠</a><i>/</i><b>영상 올리기</b></nav>' +
+    return '<div class="in narrow"><div class="vh"><nav class="crumb"><a href="#my">MY RUPPELL</a><i>/</i><b>영상 올리기</b></nav>' +
       '<h1 class="h1">영상 올리기</h1></div>' +
       '<form class="stack" id="f-up">' +
       (kids.length > 1 ? '<label class="fl"><span>누구의 영상입니까</span><select name="sid">' + kids.map(function (x) {
@@ -289,7 +295,7 @@
   function vFb(id) {
     var v = vid(id);
     if (!v || !v.fb) return vMy();
-    return '<div class="in narrow"><div class="vh"><nav class="crumb"><a href="#my">마이 루펠</a><i>/</i><b>피드백</b></nav>' +
+    return '<div class="in narrow"><div class="vh"><nav class="crumb"><a href="#my">MY RUPPELL</a><i>/</i><b>피드백</b></nav>' +
       '<h1 class="h1">' + esc(v.title) + '</h1><p class="hint">' + esc(stu(v.sid).name) + ' · 피드백 받은 날 ' + v.fbDate + '</p></div>' +
       (function () {
         if (!LIVE) return '<div class="vid">헤드 코치가 고친 영상이 여기에 나옵니다</div><button class="btn full" data-act="dl">영상 내려받기</button>';
@@ -404,7 +410,6 @@
     mn.innerHTML = MENUS[S.role].filter(function (m) { return m[0] !== '#upload' || onKids().length; }).map(function (m) {
       return '<a href="' + m[0] + '"' + (m[0] === '#' + parts[0] ? ' aria-current="page"' : '') + '>' + m[1] + '</a>';
     }).join('');
-    document.querySelector('.nav .lg').setAttribute('href', HOME[S.role]);
     Array.prototype.forEach.call(document.querySelectorAll('.demo-sw button'), function (b) {
       b.setAttribute('aria-selected', String(b.dataset.role === S.role));
     });
@@ -430,7 +435,9 @@
     if (d.step) { setLeft(idOf(d.id), stu(idOf(d.id)).left + Number(d.step)); if (LIVE) return saveLeft(idOf(d.id)); return render(); }
     if (d.att) { S.att[d.id] = attNow(d.id) === d.att ? null : d.att; return render(); }
     switch (d.act) {
-      case 'login': if (d.p) signIn(d.p); else go('#login'); break;
+      case 'login':
+        if (d.need && !(document.getElementById('agree') || {}).checked) { toast('개인정보 수집·보관에 동의해 주십시오.'); break; }
+        if (d.p) signIn(d.p); else go('#login'); break;
       case 'logout': if (sb && USER) sb.auth.signOut(); else setRole('guest'); break;
       case 'leave':
         if (!LIVE) { toast('시안입니다. 실제로는 한 번 더 묻고 지웁니다.'); break; }
@@ -582,6 +589,7 @@
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
   render();
 
+  band(true);   /* 예시 띠: 내 컴퓨터에서 주소에 ?demo=1 을 붙였을 때만 남기고, 그 밖에는 페이지에서 지운다 */
   /* 로그인 상태가 바뀌면 화면을 맞춘다. 로그인하고 돌아왔을 때도 여기로 온다. */
   if (sb) {
     var err = /error_description=([^&]+)/.exec(location.hash + location.search);
