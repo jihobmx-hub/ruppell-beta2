@@ -28,6 +28,7 @@ img{display:block}
 .h3{font-size:22px;font-weight:700;line-height:1.35}
 .lb{display:flex;align-items:center;gap:10px;color:var(--sky);font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;line-height:1.4}
 .sky{color:var(--sky)}
+.one-blue{color:var(--blue)}
 
 /* 단추 */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 24px;border:0;border-radius:2px;background:var(--blue);color:#fff;font:700 16px/1 var(--f);cursor:pointer;transition:background .15s}
@@ -42,8 +43,8 @@ img{display:block}
 .nav .in{height:var(--navh);display:flex;align-items:center;gap:24px}
 .nav .lg{display:flex;align-items:center;gap:10px;margin-right:auto}
 .nav .lg img{height:18px;width:auto}
-.nav .lg span{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.1em}
-.nav .mn{display:none;gap:32px;font-size:15px;font-weight:500;color:var(--ice)}
+.nav .lg span{color:var(--white);font-size:11px;font-weight:700;letter-spacing:.1em}
+.nav .mn{display:none;gap:32px;font-size:15px;font-weight:500;color:var(--white)}
 .nav .mn a:hover{color:#fff}
 .nav .btn{display:none;height:36px;padding:0 14px;font-size:14px}
 .nav .mb{display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 14px;border:0;border-radius:2px;background:var(--panel);color:var(--ice);font:700 14px/1 var(--f);cursor:pointer;margin-left:-8px}
@@ -82,7 +83,7 @@ img{display:block}
 .door:hover{background:var(--blue)}
 .door .w{display:none}
 .door .n{font-size:18px;font-weight:900;line-height:1.3}
-.door .p{display:flex;justify-content:space-between;align-items:baseline;gap:6px;color:var(--sky);font-size:14px;font-weight:700}
+.door .p{display:flex;justify-content:space-between;align-items:baseline;gap:6px;color:var(--white);font-size:14px;font-weight:700}
 .door:hover .p{color:#fff}
 
 /* 홈 2: 기록 띠 */
@@ -95,7 +96,7 @@ img{display:block}
 /* 홈 3: 이유 */
 .why{display:grid;gap:32px}
 .why li{display:flex;flex-direction:column;gap:8px}
-.why i{font-style:normal;font-size:40px;font-weight:900;line-height:1;color:var(--line-2);font-variant-numeric:tabular-nums}
+.why i{font-style:normal;font-size:40px;font-weight:900;line-height:1;color:var(--blue);font-variant-numeric:tabular-nums}
 .why p{color:var(--ice)}
 
 /* 홈 4: 코치 */
