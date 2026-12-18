@@ -442,6 +442,8 @@ ol.st li{grid-template-columns:1.4em 1fr}
 /* 폰 대문: 얼굴만 보이던 사진을 팔짱 낀 상반신까지 보이게 (2026-12-18) */
 @media (max-width:899px){
   .hero .ph,.hero .fade{height:118vw;max-height:calc(100svh - 56px - 76px - 216px)}
+  /* (2026-12-18 밤) 실제 폰은 주소창 때문에 사진 칸이 낮아 얼굴만 크게 잘렸다. 사진 전체를 칸 높이에 맞춘 뒤 1.38배로 키워 머리부터 팔짱까지 보이게 한다. 사진 바탕이 검정이라 양옆이 비어도 이어져 보인다. 칸 아래로 넘친 부분은 잘라 낸다. */
+  .hero .ph{object-fit:contain;object-position:50% 0;transform-origin:50% 0;transform:scale(1.38);clip-path:inset(0 0 27.6% 0)}
   .hero .fade{background:linear-gradient(180deg,rgba(0,0,0,0) 72%,#000 100%)}
   .hero .in{margin-top:-28px}
 }

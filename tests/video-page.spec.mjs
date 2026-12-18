@@ -76,3 +76,36 @@ test('통신할 수 있는 곳을 정해 두었다: 구글로 가는 사용 기�
   expect(r.own).toBe(true);
   expect(sent).toEqual([]);
 });
+
+// (2026-12-18) 마이 루펠을 홈페이지에 합침. 영상 분석은 헤드 코치만 쓴다(video/gate.js).
+// 자동 검사 주소(127.0.0.1)에서는 잠금이 꺼져 있으므로, 잠금을 보는 검사는 주소 끝에 ?gate=1 을 붙여 켠다.
+test('홈페이지 메뉴에는 마이 루펠이 있고 영상 분석으로 가는 길은 없다', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('header.nav .mn a[href="my/"]')).toHaveText('마이 루펠');
+  await expect(page.locator('#side nav a[href="my/"]')).toHaveCount(1);
+  await expect(page.locator('a[href^="video"]')).toHaveCount(0);
+});
+
+test('영상 분석 잠금: 헤드 코치 표시가 없으면 마이 루펠 로그인으로 보내고, 있으면 연다', async ({ page }) => {
+  const out = [];
+  page.on('request', r => { if (!/^http:\/\/127\.0\.0\.1[:/]|^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//.test(r.url())) out.push(r.url()); });
+  await page.goto('./video/?gate=1');
+  await page.waitForURL(/\/my\/#login$/);
+  await expect(page.locator('#app h1')).toHaveText('마이 루펠');
+  await page.evaluate(() => localStorage.setItem('ruppell-coach', '1'));
+  await page.goto('./video/?gate=1');
+  await expect(page.locator('#drop h1')).toBeVisible();
+  expect(page.url()).toMatch(/\/video\/\?gate=1$/);
+  expect(out, '잠금 확인이 바깥으로 무엇을 보내면 안 됨').toEqual([]);
+});
+
+test('마이 루펠: 홈페이지로 돌아가는 길이 있고, 로그인 전에는 헤드 코치 표시를 남기지 않는다', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('./my/');
+  await expect(page.locator('.nav a.hm')).toHaveAttribute('href', '../');
+  await expect(page.locator('#app')).toContainText('카카오로 시작하기');
+  expect(await page.evaluate(() => localStorage.getItem('ruppell-coach'))).toBeNull();
+  expect(await noSideScroll(page)).toBe(true);
+  expect(errors).toEqual([]);
+});

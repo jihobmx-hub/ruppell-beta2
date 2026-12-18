@@ -42,7 +42,7 @@
 
 # ── 사이트 설정 (도메인·주소를 바꿀 때 여기만 고칩니다. 자세한 것은 ARCHITECTURE.md 의 "도메인을 옮길 때") ──
 # 브라우저 탭에 보이는 제목
-설정_사이트_제목=RUPPELL BMX ACADEMY · 새 시안
+설정_사이트_제목=RUPPELL BMX ACADEMY
 # 검색 노출. 시안 동안은 noindex,nofollow (검색에 안 나옴). 정식으로 열 때 index,follow 로 바꿉니다.
 설정_검색_노출=noindex,nofollow
 # 현재 인원을 읽어 오는 구글 시트(Apps Script) 주소. 공개되어도 되는 주소입니다(숫자만 돌려줌).
