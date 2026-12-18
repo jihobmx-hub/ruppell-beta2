@@ -235,13 +235,23 @@
   }
 
   /* ── 로그인 전 ── */
+  /* 앱으로 설치(PWA): 이미 앱으로 열었으면 안 보인다 */
+  function vInstall() {
+    var P = window.RUPPELL_PWA;
+    if (!P || P.standalone()) return '';
+    var h = '<div class="box alt"><h2 class="h2">앱으로 설치</h2>';
+    if (P.prompt) h += '<p class="sub">폰 홈 화면에 RUPPELL 아이콘을 만들어 앱처럼 엽니다.</p><button class="btn dk full" data-act="install">앱으로 설치하기</button>';
+    else if (P.ios) h += '<p class="sub">Safari 아래쪽 공유 버튼을 누르고 <b>홈 화면에 추가</b>를 고르면 RUPPELL 아이콘이 생깁니다.</p>';
+    else h += '<p class="sub">브라우저 메뉴(⋮)에서 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 고르면 RUPPELL 아이콘이 생깁니다.</p>';
+    return h + '</div>';
+  }
   function vLogin() {
     return '<div class="in narrow"><div class="vh"><h1 class="h1">MY RUPPELL</h1>' +
       '<p class="sub">남은 강습 횟수와 헤드 코치의 영상 피드백을 여기서 확인합니다.</p></div>' +
       '<div class="stack"><button class="btn kakao full" data-act="login" data-p="kakao">카카오로 로그인</button>' +
       '<button class="btn google full" data-act="login" data-p="google">구글로 로그인</button>' +
       '<a class="btn dk full" href="#join">회원가입</a></div>' +
-      '<p class="hint">루펠은 비밀번호를 받거나 보관하지 않습니다. 카카오·구글이 본인 확인만 해 줍니다.</p></div>';
+      '<p class="hint">루펠은 비밀번호를 받거나 보관하지 않습니다. 카카오·구글이 본인 확인만 해 줍니다.</p>' + vInstall() + '</div>';
   }
   function vJoin() {
     var w = S.joinWho;
@@ -344,7 +354,7 @@
       (LIVE && !v.hasFb && !v.hasFile ? '' : '<p class="hint">' + (v.del ? '이 영상은 ' + v.del + '에 지워집니다.' : '영상은 보관 기간이 지나면 지워집니다.') + ' 필요하면 미리 내려받아 주십시오.</p>') + '</div>';
   }
   function vMe() {
-    return '<div class="in narrow"><div class="vh"><h1 class="h1">내 정보</h1></div>' +
+    return '<div class="in narrow"><div class="vh"><h1 class="h1">내 정보</h1></div>' + vInstall() +
       '<div class="box"><h2 class="h2">로그인</h2><p class="sub">' + (USER ? esc(provName() + ' 계정으로 로그인했습니다.') + (USER.email ? '<br>' + esc(USER.email) : '') : '로그인하지 않았습니다. 지금은 예시 화면입니다.') + '</p></div>' +
       (S.role === 'admin' ? '<div class="box"><h2 class="h2">헤드 코치 계정</h2><p class="sub">강습생 명단, 출석부, 받은 영상을 관리하는 계정입니다.</p></div><div class="stack"><button class="btn dk full" data-act="logout">로그아웃</button></div></div>' : '') +
       (S.role === 'admin' ? '<!--' : '') + '<div class="box"><h2 class="h2">연결된 강습생</h2><div class="list">' + S.myKids.map(function (id) {
@@ -477,6 +487,12 @@
       case 'login':
         if (d.need && !(document.getElementById('agree') || {}).checked) { toast('개인정보 수집·보관에 동의해 주십시오.'); break; }
         if (d.p) signIn(d.p); else go('#login'); break;
+      case 'install':
+        if (window.RUPPELL_PWA && RUPPELL_PWA.prompt) {
+          RUPPELL_PWA.prompt.prompt();
+          RUPPELL_PWA.prompt.userChoice.then(function () { RUPPELL_PWA.prompt = null; render(); });
+        }
+        return;
       case 'logout':
         if (sb && USER) { var out = function () { pinOk(false); coach(false); sb.auth.signOut(); }; if (S.role === 'admin') sb.rpc('admin_pin_lock').then(out, out); else out(); }
         else setRole('guest');
@@ -653,6 +669,7 @@
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
   render();
 
+  addEventListener('ruppell-pwa', function () { var h = location.hash.slice(1) || ''; if (!h || h === 'login' || h === 'me') render(); });
   band(true);   /* 예시 띠: 내 컴퓨터에서 주소에 ?demo=1 을 붙였을 때만 남기고, 그 밖에는 페이지에서 지운다 */
   /* 로그인 상태가 바뀌면 화면을 맞춘다. 로그인하고 돌아왔을 때도 여기로 온다. */
   if (sb) {

@@ -137,3 +137,58 @@ test('관리자: 홈페이지 메뉴에 입구가 있고, 로그인 전에는 �
   for (const f of ['my/app.js', 'my/index.html', 'video/gate.js', 'index.html'])
     expect(fs.readFileSync(f, 'utf8'), f + ' 에 숫자 6자리 비밀번호처럼 보이는 값이 있으면 안 됨').not.toMatch(/pin[^\n]{0,40}['"][0-9]{6}['"]/i);
 });
+
+// 앱으로 설치(PWA), 2026-12-18 대표 요청
+test('앱 설치: 홈페이지와 MY RUPPELL 에 앱 설명 파일과 아이콘이 있다', async ({ page, request }) => {
+  for (const u of ['./', './my/']) {
+    await page.goto(u);
+    await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
+    await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveCount(1);
+  }
+  const href = await page.locator('link[rel="manifest"]').evaluate(l => l.href);
+  const m = await (await request.get(href)).json();
+  expect(m.name).toBe('RUPPELL');
+  expect(m.start_url).toBe('/my/');
+  expect(m.display).toBe('standalone');
+  for (const ic of m.icons) {
+    const r = await request.get('.' + ic.src);
+    expect(r.status(), ic.src).toBe(200);
+    const size = await page.evaluate(src => new Promise(res => { const i = new Image(); i.onload = () => res(i.naturalWidth + 'x' + i.naturalHeight); i.onerror = () => res('err'); i.src = src; }), ic.src);
+    expect(size, ic.src).toBe(ic.sizes);
+  }
+  expect(m.icons.some(i => i.purpose === 'maskable')).toBe(true);
+});
+
+test('앱 설치: 인터넷이 끊기면 안내 화면, 영상 분석은 건드리지 않는다', async ({ page, context }) => {
+  await page.goto('./my/?sw=1');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  await context.setOffline(true);
+  await page.goto('./my/');
+  await expect(page.locator('body')).toContainText('인터넷 연결을 확인해 주십시오');
+  let videoErr = null;
+  await page.goto('./video/').catch(e => { videoErr = e; });
+  expect(videoErr, '/video/ 는 서비스 워커가 맡지 않는다').not.toBeNull();
+  await context.setOffline(false);
+  await page.goto('./my/');
+  await expect(page.locator('#app h1')).toHaveText('MY RUPPELL');
+  const sw = fs.readFileSync('sw.js', 'utf8');
+  expect(sw).not.toMatch(/caches\.|cache\.put|addAll/);   // 아무것도 저장하지 않는다
+});
+
+test('앱 설치: MY RUPPELL 로그인 화면에 설치 안내, 설치 가능하면 단추', async ({ page }) => {
+  await page.goto('./my/');
+  const box = page.locator('#app .box', { hasText: '앱으로 설치' });
+  await expect(box).toBeVisible();
+  await expect(box.locator('[data-act="install"]')).toHaveCount(0);
+  await page.evaluate(() => {
+    const e = new Event('beforeinstallprompt');
+    e.prompt = () => { window.__asked = true; };
+    e.userChoice = Promise.resolve({ outcome: 'accepted' });
+    dispatchEvent(e);
+  });
+  await box.locator('[data-act="install"]').click();
+  expect(await page.evaluate(() => window.__asked)).toBe(true);
+  await expect(page.locator('#app [data-act="install"]')).toHaveCount(0);
+});
