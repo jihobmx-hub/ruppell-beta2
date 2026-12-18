@@ -416,3 +416,32 @@ fieldset .tabs{margin-top:0}
 .prev button{background:none;border:0;padding:0;margin-left:6px;font:inherit;font-weight:700;color:inherit;text-decoration:underline;cursor:pointer}
 .ap input[readonly],.ap textarea[readonly]{opacity:.65;cursor:default}
 .check small{display:block;opacity:.7;font-weight:400}
+
+/* ── AI 티 줄이기 시안 (2026-12-18): 구성은 그대로, 하늘색 글씨·영어 이름표·큰 번호·화살표만 정리 ── */
+:root{--sky:#f4f8ff}
+.btn.ar::after{content:none}
+.btn.lt:hover{background:#fff}
+.side .sh b{font-size:15px}
+.side nav em{background:var(--panel);color:var(--ice);letter-spacing:0}
+.car b,.prices .per,.loc .k,.ladder span{color:var(--muted)}
+.ladder .one span{color:var(--ice)}
+.loc .row em{color:var(--ice);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.far,.prices a{text-decoration:underline;text-underline-offset:4px}
+.name .sl{color:var(--ice);font-weight:500}
+.sale{background:none;color:var(--muted);padding:0;font-size:14px;font-weight:500;letter-spacing:0}
+details summary::after{content:"+";font-size:20px;font-weight:500;line-height:1}
+details[open] summary::after{content:"\2212"}
+ol.st li::before{content:counter(s)}
+ol.st li{grid-template-columns:1.4em 1fr}
+.why li{padding-top:20px;background:linear-gradient(var(--white),var(--white)) top/100% 2px no-repeat}
+.steps i{font-size:17px;color:var(--white);line-height:1.4}
+@media (min-width:900px){
+  .why li{padding-top:28px;gap:12px}
+  .steps i{font-size:20px}
+}
+/* 폰 대문: 얼굴만 보이던 사진을 팔짱 낀 상반신까지 보이게 (2026-12-18) */
+@media (max-width:899px){
+  .hero .ph,.hero .fade{height:118vw;max-height:calc(100svh - 56px - 76px - 216px)}
+  .hero .fade{background:linear-gradient(180deg,rgba(0,0,0,0) 72%,#000 100%)}
+  .hero .in{margin-top:-28px}
+}

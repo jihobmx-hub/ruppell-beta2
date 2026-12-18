@@ -426,6 +426,35 @@ fieldset .tabs{margin-top:0}
 .prev button{background:none;border:0;padding:0;margin-left:6px;font:inherit;font-weight:700;color:inherit;text-decoration:underline;cursor:pointer}
 .ap input[readonly],.ap textarea[readonly]{opacity:.65;cursor:default}
 .check small{display:block;opacity:.7;font-weight:400}
+
+/* ── AI 티 줄이기 시안 (2026-12-18): 구성은 그대로, 하늘색 글씨·영어 이름표·큰 번호·화살표만 정리 ── */
+:root{--sky:#f4f8ff}
+.btn.ar::after{content:none}
+.btn.lt:hover{background:#fff}
+.side .sh b{font-size:15px}
+.side nav em{background:var(--panel);color:var(--ice);letter-spacing:0}
+.car b,.prices .per,.loc .k,.ladder span{color:var(--muted)}
+.ladder .one span{color:var(--ice)}
+.loc .row em{color:var(--ice);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.far,.prices a{text-decoration:underline;text-underline-offset:4px}
+.name .sl{color:var(--ice);font-weight:500}
+.sale{background:none;color:var(--muted);padding:0;font-size:14px;font-weight:500;letter-spacing:0}
+details summary::after{content:"+";font-size:20px;font-weight:500;line-height:1}
+details[open] summary::after{content:"\2212"}
+ol.st li::before{content:counter(s)}
+ol.st li{grid-template-columns:1.4em 1fr}
+.why li{padding-top:20px;background:linear-gradient(var(--white),var(--white)) top/100% 2px no-repeat}
+.steps i{font-size:17px;color:var(--white);line-height:1.4}
+@media (min-width:900px){
+  .why li{padding-top:28px;gap:12px}
+  .steps i{font-size:20px}
+}
+/* 폰 대문: 얼굴만 보이던 사진을 팔짱 낀 상반신까지 보이게 (2026-12-18) */
+@media (max-width:899px){
+  .hero .ph,.hero .fade{height:118vw;max-height:calc(100svh - 56px - 76px - 216px)}
+  .hero .fade{background:linear-gradient(180deg,rgba(0,0,0,0) 72%,#000 100%)}
+  .hero .in{margin-top:-28px}
+}
 </style>
 
 <header class="nav"><div class="in">
@@ -436,7 +465,7 @@ fieldset .tabs{margin-top:0}
 </div></header>
 <div class="side-bg" id="sidebg" hidden></div>
 <aside class="side" id="side" aria-label="전체 메뉴" hidden>
-  <div class="sh"><span class="lb">MENU</span><button class="sx" id="sclose" type="button">닫기</button></div>
+  <div class="sh"><b>메뉴</b><button class="sx" id="sclose" type="button">닫기</button></div>
   <nav>
     <a href="#offline">정규 강습</a>
     <a href="#online">온라인 코칭</a>
@@ -457,8 +486,8 @@ fieldset .tabs{margin-top:0}
       <h1 class="d">국가대표 출신 코치의<br><span class="one-blue nb">프리미엄 코칭</span></h1>
       <p class="hsub">배움의 차이가 <span class="nb">실력의 차이를 만듭니다.</span></p>
       <div class="doors">
-        <a class="door" href="#offline" data-ev="home-door-offline"><span><span class="w">직접 만나서 · 무료 레벨 테스트</span><b class="n">정규 강습</b></span><span class="p"><span>5주 20만 원부터</span><span>→</span></span></a>
-        <a class="door" href="#online" data-ev="home-door-online"><span><span class="w">멀리 살거나 혼자 연습한다면</span><b class="n">온라인 코칭</b></span><span class="p"><span>첫 1건 무료</span><span>→</span></span></a>
+        <a class="door" href="#offline" data-ev="home-door-offline"><span><span class="w">직접 만나서 · 무료 레벨 테스트</span><b class="n">정규 강습</b></span><span class="p"><span>5주 20만 원부터</span></span></a>
+        <a class="door" href="#online" data-ev="home-door-online"><span><span class="w">멀리 살거나 혼자 연습한다면</span><b class="n">온라인 코칭</b></span><span class="p"><span>첫 1건 무료</span></span></a>
       </div>
     </div>
   </section>
@@ -472,9 +501,9 @@ fieldset .tabs{margin-top:0}
   <section class="sec" id="why"><div class="in">
     <div class="hd"><h2 class="h2">Why RUPPELL?</h2></div>
     <ol class="why">
-      <li><i>01</i><h3 class="h3">헤드 코치가 직접 봅니다</h3><p>수업도 영상 분석도 국가대표 출신 헤드 코치가 직접 합니다.</p></li>
-      <li><i>02</i><h3 class="h3">실력에 맞는 자리에서 시작합니다</h3><p>반은 타는 모습을 직접 보고 정합니다.</p></li>
-      <li><i>03</i><h3 class="h3">어디에 있든 배울 수 있습니다</h3><p>연습 영상을 보내면 보낸 당일 고칠 점을 알려 드립니다.</p></li>
+      <li><h3 class="h3">헤드 코치가 직접 봅니다</h3><p>수업도 영상 분석도 국가대표 출신 헤드 코치가 직접 합니다.</p></li>
+      <li><h3 class="h3">실력에 맞는 자리에서 시작합니다</h3><p>반은 타는 모습을 직접 보고 정합니다.</p></li>
+      <li><h3 class="h3">어디에 있든 배울 수 있습니다</h3><p>연습 영상을 보내면 보낸 당일 고칠 점을 알려 드립니다.</p></li>
     </ol>
   </div></section>
 
@@ -544,14 +573,13 @@ fieldset .tabs{margin-top:0}
     <div id="off-free">
       <div class="intro"><h3 class="h3 pc">구조물에서 점프와 공중 묘기를 펼치는 익스트림 스포츠의 대표 종목입니다.</h3><p class="mo"><b>구조물에서 점프와 공중 묘기를 펼치는 익스트림 스포츠의 대표 종목입니다.</b></p></div>
       <div class="loc"><span class="k">훈련 장소</span>
-        <a class="row" href="https://naver.me/5T0Wzndn" target="_blank" rel="noopener"><i>수원</i><b>여기산 X게임장</b><em>지도 ↗</em></a>
-        <a class="row" href="https://naver.me/GVV6gOXE" target="_blank" rel="noopener"><i>안산</i><b>호수공원 스케이트파크</b><em>지도 ↗</em></a>
+        <a class="row" href="https://naver.me/5T0Wzndn" target="_blank" rel="noopener"><i>수원</i><b>여기산 X게임장</b><em>지도</em></a>
+        <a class="row" href="https://naver.me/GVV6gOXE" target="_blank" rel="noopener"><i>안산</i><b>호수공원 스케이트파크</b><em>지도</em></a>
         <span class="nt">정확한 장소는 상담 때 안내합니다</span>
       </div>
-      <a class="far" href="#online">멀어도 배우는 온라인 코칭 →</a>
+      <a class="far" href="#online">멀어도 배우는 온라인 코칭</a>
       <div class="cls">
         <article class="c">
-          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span class="en">BEGINNER CLASS</span></div>
           <h3 class="h3">입문·초급반</h3>
           <p class="one">BMX가 처음이어도 혼자 파크를 탈 때까지</p>
           <p class="pr"><b>20</b><small>만 원</small></p>
@@ -571,7 +599,6 @@ fieldset .tabs{margin-top:0}
           <a class="btn full ar pick" href="#apply-offline" data-c="입문·초급반 · 5주 20만 원">이 반 신청하기</a>
         </article>
         <article class="c">
-          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span class="en">INTERMEDIATE CLASS</span></div>
           <h3 class="h3">중급반</h3>
           <p class="one">점프 한 번에 기술 하나, 백플립까지</p>
           <p class="pr"><b>30</b><small>만 원</small></p>
@@ -591,7 +618,6 @@ fieldset .tabs{margin-top:0}
           <a class="btn full ar pick" href="#apply-offline" data-c="중급반 · 5주 30만 원">이 반 신청하기</a>
         </article>
         <article class="c">
-          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="en">ELITE CLASS</span></div>
           <h3 class="h3">엘리트반</h3>
           <p class="one">한 번의 점프에 2개 이상의 기술, 해외 대회 무대까지</p>
           <p class="pr"><b>50</b><small>만 원</small></p>
@@ -616,13 +642,12 @@ fieldset .tabs{margin-top:0}
     <div id="off-race" hidden>
       <div class="intro"><h3 class="h3 pc">8명이 동시에 출발해 언덕과 급회전 코너 트랙을 달려 순위를 겨루는 종목입니다.</h3><p class="mo"><b>8명이 동시에 출발해 언덕과 급회전 코너 트랙을 달려 순위를 겨루는 종목입니다.</b></p></div>
       <div class="loc"><span class="k">훈련 장소</span>
-        <a class="row" href="https://naver.me/FmGBwZen" target="_blank" rel="noopener"><i>서울</i><b>난지 BMX 레이싱장</b><em>지도 ↗</em></a>
+        <a class="row" href="https://naver.me/FmGBwZen" target="_blank" rel="noopener"><i>서울</i><b>난지 BMX 레이싱장</b><em>지도</em></a>
         <span class="nt">대회를 앞두면 대회 트랙에 맞춰 훈련합니다</span>
       </div>
-      <a class="far" href="#online">멀어도 배우는 온라인 코칭 →</a>
+      <a class="far" href="#online">멀어도 배우는 온라인 코칭</a>
       <div class="cls">
         <article class="c">
-          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i></i><i></i></span><span class="en">BEGINNER CLASS</span></div>
           <h3 class="h3">입문·초급반</h3>
           <p class="one">BMX가 처음이어도 혼자 트랙을 탈 때까지</p>
           <p class="pr"><b>20</b><small>만 원</small></p>
@@ -642,7 +667,6 @@ fieldset .tabs{margin-top:0}
           <a class="btn full ar pick" href="#apply-offline" data-c="입문·초급반 · 5주 20만 원">이 반 신청하기</a>
         </article>
         <article class="c">
-          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span><span class="en">INTERMEDIATE CLASS</span></div>
           <h3 class="h3">중급반</h3>
           <p class="one">트랙을 타는 단계에서, 빠르게 달리는 단계로</p>
           <p class="pr"><b>30</b><small>만 원</small></p>
@@ -663,7 +687,6 @@ fieldset .tabs{margin-top:0}
           <a class="btn full ar pick" href="#apply-offline" data-c="중급반 · 5주 30만 원">이 반 신청하기</a>
         </article>
         <article class="c">
-          <div class="top"><span class="lv" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="en">ELITE CLASS</span></div>
           <h3 class="h3">엘리트반</h3>
           <p class="one">0.1초를 줄이고, 1m를 앞서는 디테일</p>
           <p class="pr"><b>50</b><small>만 원</small></p>
@@ -688,13 +711,11 @@ fieldset .tabs{margin-top:0}
     <div id="off-bal" hidden>
       <div class="cls two">
         <article class="c">
-          <div class="top"><span class="en">BALANCE BIKE · AGE 1-3</span></div>
           <h3 class="h3">밸런스바이크반 1 ~ 3세</h3>
           <p class="pr wait">수강료는 장소 확정 후 안내</p>
           <a class="btn full ar pick" href="#apply-offline" data-c="밸런스바이크반 1 ~ 3세">이 반 신청하기</a>
         </article>
         <article class="c">
-          <div class="top"><span class="en">BALANCE BIKE · AGE 4-7</span></div>
           <h3 class="h3">밸런스바이크반 4 ~ 7세</h3>
           <p class="pr wait">수강료는 장소 확정 후 안내</p>
           <a class="btn full ar pick" href="#apply-offline" data-c="밸런스바이크반 4 ~ 7세">이 반 신청하기</a>
@@ -704,7 +725,6 @@ fieldset .tabs{margin-top:0}
 
     <div class="one-p" id="one">
       <div class="l">
-        <span class="lb">RUPPELL ONE</span>
         <h2 class="h2">루펠 원</h2>
         <p class="h3">단 한 분을 위한 자리</p>
         <p class="osub"><b>국가대표 출신 코치의 <span class="nb">1:1 코칭</span></b><span class="nb">타는 것을 넘어,</span> <span class="nb">실력의 차이를 만듭니다.</span></p>
@@ -778,21 +798,21 @@ fieldset .tabs{margin-top:0}
   <section class="sec alt"><div class="in">
     <div class="hd"><h2 class="h2">신청부터 피드백까지 4단계</h2></div>
     <ol class="steps">
-      <li><i>01</i><b>신청</b><span><span class="pc">신청서를 쓰면 헤드 코치가 연락해 결제를 안내합니다</span><span class="mo">신청서를 쓰면 헤드 코치가 연락합니다</span></span></li>
-      <li><i>02</i><b>영상 전송</b><span><span class="pc">연습 영상을 카카오톡이나 문자로 보냅니다</span><span class="mo">카카오톡이나 문자로 보냅니다</span></span></li>
-      <li><i>03</i><b>당일 피드백</b><span><span class="pc">가장 먼저 고칠 점, 맞춤 연습 방법, 다음 연습 방향을 받습니다</span><span class="mo">고칠 점과 연습 방법을 받습니다</span></span></li>
-      <li><i>04</i><b>연습 후 다시 전송</b><span><span class="pc">고친 뒤 다시 찍어 변화를 확인합니다</span><span class="mo">다시 찍어 변화를 확인합니다</span></span></li>
+      <li><i>1</i><b>신청</b><span><span class="pc">신청서를 쓰면 헤드 코치가 연락해 결제를 안내합니다</span><span class="mo">신청서를 쓰면 헤드 코치가 연락합니다</span></span></li>
+      <li><i>2</i><b>영상 전송</b><span><span class="pc">연습 영상을 카카오톡이나 문자로 보냅니다</span><span class="mo">카카오톡이나 문자로 보냅니다</span></span></li>
+      <li><i>3</i><b>당일 피드백</b><span><span class="pc">가장 먼저 고칠 점, 맞춤 연습 방법, 다음 연습 방향을 받습니다</span><span class="mo">고칠 점과 연습 방법을 받습니다</span></span></li>
+      <li><i>4</i><b>연습 후 다시 전송</b><span><span class="pc">고친 뒤 다시 찍어 변화를 확인합니다</span><span class="mo">다시 찍어 변화를 확인합니다</span></span></li>
     </ol>
   </div></section>
 
   <section class="sec"><div class="in">
     <div class="hd"><span class="sale">비시즌 특가</span><h2 class="h2">필요한 만큼만 고릅니다</h2></div>
     <ul class="prices">
-      <li class="first"><div><b>첫 영상 무료 피드백</b><span>영상 1건 · 처음 1회, 1인 1회</span></div><p class="pr"><b>무료</b></p><a class="pick" data-ev="online-price" href="#apply-online" data-p="첫 무료" aria-label="첫 영상 무료 피드백 신청">신청 →</a></li>
-      <li><b>1개월 매일 코칭</b><span>매일 1건</span><p class="pr"><b>99,000</b><small>원</small></p><em class="per">&nbsp;</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="1개월" aria-label="1개월 매일 코칭 신청">신청 →</a></li>
-      <li><b>5건 묶음</b><span>기술 하나를 끝까지 봅니다</span><p class="pr"><b>39,000</b><small>원</small></p><em class="per">건당 7,800원</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="5건" aria-label="5건 묶음 신청">신청 →</a></li>
-      <li><b>3건 묶음</b><span>교정 → 재촬영 → 재확인</span><p class="pr"><b>27,000</b><small>원</small></p><em class="per">건당 9,000원</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="3건" aria-label="3건 묶음 신청">신청 →</a></li>
-      <li><b>1건 피드백</b><span>영상 1건 정밀 피드백</span><p class="pr"><b>9,900</b><small>원</small></p><em class="per">&nbsp;</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="1건" aria-label="1건 피드백 신청">신청 →</a></li>
+      <li class="first"><div><b>첫 영상 무료 피드백</b><span>영상 1건 · 처음 1회, 1인 1회</span></div><p class="pr"><b>무료</b></p><a class="pick" data-ev="online-price" href="#apply-online" data-p="첫 무료" aria-label="첫 영상 무료 피드백 신청">신청하기</a></li>
+      <li><b>1개월 매일 코칭</b><span>매일 1건</span><p class="pr"><b>99,000</b><small>원</small></p><em class="per">&nbsp;</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="1개월" aria-label="1개월 매일 코칭 신청">신청하기</a></li>
+      <li><b>5건 묶음</b><span>기술 하나를 끝까지 봅니다</span><p class="pr"><b>39,000</b><small>원</small></p><em class="per">건당 7,800원</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="5건" aria-label="5건 묶음 신청">신청하기</a></li>
+      <li><b>3건 묶음</b><span>교정 → 재촬영 → 재확인</span><p class="pr"><b>27,000</b><small>원</small></p><em class="per">건당 9,000원</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="3건" aria-label="3건 묶음 신청">신청하기</a></li>
+      <li><b>1건 피드백</b><span>영상 1건 정밀 피드백</span><p class="pr"><b>9,900</b><small>원</small></p><em class="per">&nbsp;</em><a class="pick" data-ev="online-price" href="#apply-online" data-p="1건" aria-label="1건 피드백 신청">신청하기</a></li>
     </ul>
   </div></section>
 
