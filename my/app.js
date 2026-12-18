@@ -77,8 +77,13 @@
     });
   }
   function load() {
-    return sb.rpc('is_admin').then(function (r) {
-      var admin = r.data === true;
+    return sb.rpc('admin_pin_state').then(function (r) {
+      /* 관리자 비밀번호 상태: no(헤드 코치 아님) / none(아직 안 정함) / need(입력 필요) / locked(잠김) / ok(열림).
+         서버가 열려 있어도(12시간) 브라우저를 새로 열었으면 다시 묻는다. */
+      var st = r.data || 'no', admin = st !== 'no';
+      if (st === 'ok' && !pinOk()) st = 'need';
+      S.pin = admin ? st : null;
+      if (admin && st !== 'ok') { S.role = 'admin'; S.students = []; S.videos = []; S.myKids = []; coach(false); return; }
       var q = admin ? sb.rpc('admin_students') : sb.from('students').select('id,name,cls,prod,left_count,start_date').order('created_at');
       return Promise.all([q, sb.from('videos').select('*').order('created_at', { ascending: false })]).then(function (rs) {
         if (rs[0].error || rs[1].error) { toast('자료를 불러오지 못했습니다. 잠시 뒤 새로 고쳐 주십시오.'); return; }
@@ -141,7 +146,9 @@
   var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   function band(show) { var el = document.querySelector('.demo'); if (!el) return; if (LOCAL && /[?&]demo=1(&|$)/.test(location.search)) el.hidden = !show; else el.remove(); }
   /* 영상 분석 화면(../video/)이 헤드 코치인지 알아보는 표시. 자료를 지키는 잠금이 아니라 문패다(자료 잠금은 데이터베이스가 한다). */
-  function coach(on) { try { if (on) localStorage.setItem('ruppell-coach', '1'); else localStorage.removeItem('ruppell-coach'); } catch (e) {} }
+  function coach(on) { try { localStorage.removeItem('ruppell-coach'); if (on) sessionStorage.setItem('ruppell-coach', '1'); else sessionStorage.removeItem('ruppell-coach'); } catch (e) {} }
+  /* 이 브라우저 창에서 관리자 비밀번호를 맞혔는지(창을 닫으면 사라진다) */
+  function pinOk(v) { try { if (v === true) sessionStorage.setItem('ruppell-pin', '1'); else if (v === false) sessionStorage.removeItem('ruppell-pin'); return sessionStorage.getItem('ruppell-pin') === '1'; } catch (e) { return false; } }
   function goLive() {
     LIVE = true; band(false);
     var first = INVITE ? sb.rpc('claim_invite', { p_code: INVITE.code }).then(function (r) {
@@ -156,7 +163,7 @@
     });
   }
   function goDemo() {
-    LIVE = false; band(true); coach(false);
+    LIVE = false; band(true); coach(false); pinOk(false);
     var d = JSON.parse(DEMO); Object.keys(d).forEach(function (k) { S[k] = d[k]; });
     S.role = 'guest';
     /* 홈페이지의 회원가입 단추로 바로 들어온 주소(#join)는 그대로 연다 */
@@ -200,6 +207,32 @@
     member: [['#my', 'MY RUPPELL'], ['#upload', '영상 올리기'], ['#me', '내 정보']],
     admin: [['#a-list', '강습생 명단'], ['#a-att', '출석부'], ['#a-inbox', '받은 영상'], ['../video/', '영상 분석'], ['#me', '내 정보']]
   };
+
+  /* ── 관리자 ── */
+  function vAdminDoor() {
+    if (S.role === 'member') return '<div class="in narrow"><div class="vh"><h1 class="h1">관리자</h1><p class="sub">헤드 코치 계정이 아닙니다. 관리자 페이지는 헤드 코치만 들어갈 수 있습니다.</p></div>' +
+      '<div class="stack"><a class="btn dk full" href="#my">MY RUPPELL로 돌아가기</a></div></div>';
+    return '<div class="in narrow"><div class="vh"><h1 class="h1">관리자</h1><p class="sub">헤드 코치만 들어갈 수 있습니다. 헤드 코치 계정으로 로그인한 뒤 비밀번호를 넣습니다.</p></div>' +
+      '<div class="stack"><button class="btn google full" data-act="login" data-p="google">구글로 로그인</button>' +
+      '<button class="btn kakao full" data-act="login" data-p="kakao">카카오로 로그인</button></div></div>';
+  }
+  function pinInput(name, label) {
+    return '<label class="fld"><span>' + label + '</span><input type="password" name="' + name + '" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required></label>';
+  }
+  function vPin() {
+    var h = '<div class="in narrow"><div class="vh"><h1 class="h1">관리자</h1>';
+    if (S.pin === 'locked') return h + '<p class="sub">비밀번호를 5번 틀려서 잠겼습니다. 15분 뒤에 다시 해 주십시오.</p></div>' +
+      '<div class="stack"><button class="btn dk full" data-act="logout">로그아웃</button></div></div>';
+    if (S.pin === 'none') return h + '<p class="sub">관리자 비밀번호를 정합니다. 숫자 6자리입니다.</p></div>' +
+      '<form id="f-pinset" class="stack">' + pinInput('pin', '새 비밀번호 (숫자 6자리)') + pinInput('pin2', '한 번 더') +
+      '<button class="btn full" type="submit">비밀번호 정하기</button></form>' +
+      '<div class="stack"><button class="btn dk full" data-act="logout">로그아웃</button></div></div>';
+    return h + '<p class="sub">비밀번호 숫자 6자리를 넣어 주십시오.</p></div>' +
+      '<form id="f-pin" class="stack">' + pinInput('pin', '관리자 비밀번호') +
+      '<button class="btn full" type="submit">들어가기</button></form>' +
+      '<p class="hint">5번 틀리면 15분 동안 잠깁니다.</p>' +
+      '<div class="stack"><button class="btn dk full" data-act="logout">로그아웃</button></div></div>';
+  }
 
   /* ── 로그인 전 ── */
   function vLogin() {
@@ -393,14 +426,20 @@
 
   /* ── 길 찾기 ── */
   var ROUTES = {
-    guest: { login: vLogin, join: vJoin, invite: vInvite, privacy: vPrivacy },
-    member: { my: vMy, upload: vUpload, fb: vFb, me: vMe, privacy: vPrivacy },
-    admin: { 'a-list': vAList, 'a-att': vAAtt, 'a-inbox': vAInbox, 'a-fb': vAFb, me: vMe, privacy: vPrivacy }
+    guest: { login: vLogin, join: vJoin, invite: vInvite, privacy: vPrivacy, admin: vAdminDoor },
+    member: { admin: vAdminDoor, my: vMy, upload: vUpload, fb: vFb, me: vMe, privacy: vPrivacy },
+    admin: { admin: vAList, 'a-list': vAList, 'a-att': vAAtt, 'a-inbox': vAInbox, 'a-fb': vAFb, me: vMe, privacy: vPrivacy }
   };
   var HOME = { guest: '#login', member: '#my', admin: '#a-list' };
 
   function render() {
     var parts = location.hash.replace(/^#/, '').split('/');
+    /* 헤드 코치 계정이어도 관리자 비밀번호를 맞히기 전에는 이 화면만 보인다(자료도 서버가 내주지 않는다) */
+    if (LIVE && S.role === 'admin' && S.pin !== 'ok') {
+      app.innerHTML = '<main class="view">' + vPin() + '</main>'; mn.innerHTML = '';
+      var pi = app.querySelector('input[name=pin]'); if (pi) pi.focus();
+      return;
+    }
     var fn = ROUTES[S.role][parts[0]];
     /* 로그인하고 막 돌아온 주소(#access_token=…)는 건드리지 않는다. 로그인 처리가 읽고 스스로 지운다. */
     if (!fn && /access_token=|error_description=/.test(location.hash)) fn = ROUTES[S.role][HOME[S.role].slice(1)];
@@ -438,7 +477,10 @@
       case 'login':
         if (d.need && !(document.getElementById('agree') || {}).checked) { toast('개인정보 수집·보관에 동의해 주십시오.'); break; }
         if (d.p) signIn(d.p); else go('#login'); break;
-      case 'logout': if (sb && USER) sb.auth.signOut(); else setRole('guest'); break;
+      case 'logout':
+        if (sb && USER) { var out = function () { pinOk(false); coach(false); sb.auth.signOut(); }; if (S.role === 'admin') sb.rpc('admin_pin_lock').then(out, out); else out(); }
+        else setRole('guest');
+        break;
       case 'leave':
         if (!LIVE) { toast('시안입니다. 실제로는 한 번 더 묻고 지웁니다.'); break; }
         if (!window.confirm('탈퇴하면 올린 영상과 받은 피드백, 강습생 연결이 모두 지워지고 되돌릴 수 없습니다. 탈퇴하시겠습니까?')) break;
@@ -523,6 +565,28 @@
     }
   });
   document.addEventListener('submit', function (e) {
+    if (e.target.id === 'f-pin' || e.target.id === 'f-pinset') {
+      e.preventDefault();
+      var pf = e.target, pin = pf.pin.value, pb = pf.querySelector('button[type=submit]');
+      if (!/^[0-9]{6}$/.test(pin)) { toast('숫자 6자리를 넣어 주십시오.'); return; }
+      if (pf.id === 'f-pinset' && pf.pin2.value !== pin) { toast('두 칸의 비밀번호가 다릅니다.'); return; }
+      pb.disabled = true;
+      (pf.id === 'f-pinset' ? sb.rpc('admin_pin_set', { p_pin: pin }) : sb.rpc('admin_pin_check', { p_pin: pin })).then(function (r) {
+        if (r.error) {
+          if (/locked/.test(r.error.message || '')) { S.pin = 'locked'; render(); return; }
+          pb.disabled = false; toast('확인하지 못했습니다. 잠시 뒤 다시 해 주십시오.'); return;
+        }
+        if (r.data !== true) {
+          return sb.rpc('admin_pin_state').then(function (s) {
+            if (s.data === 'locked') { S.pin = 'locked'; render(); return; }
+            pb.disabled = false; pf.pin.value = ''; pf.pin.focus(); toast('비밀번호가 맞지 않습니다.');
+          });
+        }
+        pinOk(true);
+        return load().then(function () { go(HOME.admin); render(); toast(pf.id === 'f-pinset' ? '관리자 비밀번호를 정했습니다.' : '관리자 페이지에 들어왔습니다.'); });
+      });
+      return;
+    }
     e.preventDefault();
     var f = e.target, fd = new FormData(f);
     if (LIVE) {

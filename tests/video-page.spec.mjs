@@ -90,9 +90,12 @@ test('영상 분석 잠금: 헤드 코치 표시가 없으면 MY RUPPELL 로그�
   const out = [];
   page.on('request', r => { if (!/^http:\/\/127\.0\.0\.1[:/]|^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//.test(r.url())) out.push(r.url()); });
   await page.goto('./video/?gate=1');
-  await page.waitForURL(/\/my\/#login$/);
-  await expect(page.locator('#app h1')).toHaveText('MY RUPPELL');
-  await page.evaluate(() => localStorage.setItem('ruppell-coach', '1'));
+  await page.waitForURL(/\/my\/#admin$/);
+  await expect(page.locator('#app h1')).toHaveText('관리자');
+  await page.evaluate(() => localStorage.setItem('ruppell-coach', '1'));   // 예전 표시(브라우저에 오래 남는 칸)로는 열리지 않는다
+  await page.goto('./video/?gate=1');
+  await page.waitForURL(/\/my\/#admin$/);
+  await page.evaluate(() => sessionStorage.setItem('ruppell-coach', '1'));
   await page.goto('./video/?gate=1');
   await expect(page.locator('#drop h1')).toBeVisible();
   expect(page.url()).toMatch(/\/video\/\?gate=1$/);
@@ -108,7 +111,7 @@ test('MY RUPPELL: 홈페이지로 돌아가는 길이 있고, 로그인 전에�
   await expect(page.locator('#app a[href="#join"]')).toHaveText('회원가입');
   await expect(page.locator('.demo'), '예시 화면 띠가 실제 화면에 보이면 안 됨').toHaveCount(0);
   await expect(page.locator('body')).not.toContainText('시안');
-  expect(await page.evaluate(() => localStorage.getItem('ruppell-coach'))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem('ruppell-coach'))).toBeNull();
   expect(await noSideScroll(page)).toBe(true);
   expect(errors).toEqual([]);
 });
@@ -122,4 +125,15 @@ test('홈페이지의 회원가입 단추는 MY RUPPELL 회원가입 화면으�
   await page.locator('#app button[data-p="kakao"]').click();
   await expect(page.locator('#toast')).toContainText('동의');
   expect(page.url()).toMatch(/\/my\/#join$/);
+});
+
+test('관리자: 홈페이지 메뉴에 입구가 있고, 로그인 전에는 헤드 코치 로그인부터 요구한다(비밀번호가 페이지에 적혀 있지 않다)', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('#side nav a[href="my/#admin"]')).toHaveText('관리자');
+  await page.goto('./my/#admin');
+  await expect(page.locator('#app h1')).toHaveText('관리자');
+  await expect(page.locator('#app button[data-p="google"]')).toBeVisible();
+  await expect(page.locator('#app input')).toHaveCount(0);
+  for (const f of ['my/app.js', 'my/index.html', 'video/gate.js', 'index.html'])
+    expect(fs.readFileSync(f, 'utf8'), f + ' 에 숫자 6자리 비밀번호처럼 보이는 값이 있으면 안 됨').not.toMatch(/pin[^\n]{0,40}['"][0-9]{6}['"]/i);
 });

@@ -457,6 +457,14 @@ ol.st li{grid-template-columns:1.4em 1fr}
   .hero .fade{background:linear-gradient(180deg,rgba(0,0,0,0) 72%,#000 100%)}
   .hero .in{margin-top:-28px}
 }
+/* 온라인 코칭: 프로그램이 돌아가는 화면 사진 3장 (2026-12-18) */
+.shots{list-style:none;display:grid;grid-template-columns:1fr;gap:16px;margin-top:32px}
+.shots figure{background:var(--ink-2);display:flex;flex-direction:column}
+.shots img{display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:cover}
+.shots figcaption{padding:14px 0 4px;display:flex;flex-direction:column;gap:4px}
+.shots figcaption b{font-size:17px}
+.shots figcaption span{color:var(--ice);font-size:14px}
+@media (min-width:700px){.shots{grid-template-columns:repeat(3,1fr);gap:20px}}
 </style>
 
 <header class="nav"><div class="in">
@@ -476,6 +484,7 @@ ol.st li{grid-template-columns:1.4em 1fr}
     <a href="#why">Why RUPPELL</a>
     <a href="my/">MY RUPPELL</a>
     <a href="my/#join">회원가입</a>
+    <a href="my/#admin">관리자</a>
   </nav>
   <div class="sa"><a class="btn" href="#apply-offline">정규 강습 신청</a><a class="btn dk" href="#apply-online">온라인 코칭 신청</a></div>
 </aside>
@@ -806,6 +815,11 @@ ol.st li{grid-template-columns:1.4em 1fr}
       <li><i>3</i><b>당일 피드백</b><span><span class="pc">가장 먼저 고칠 점, 맞춤 연습 방법, 다음 연습 방향을 MY RUPPELL에서 확인합니다</span><span class="mo">MY RUPPELL에서 피드백을 확인합니다</span></span></li>
       <li><i>4</i><b>연습 후 다시 올리기</b><span><span class="pc">고친 뒤 다시 찍어 올리고 변화를 확인합니다</span><span class="mo">다시 찍어 올려 변화를 확인합니다</span></span></li>
     </ol>
+    <ul class="shots">
+      <li><figure><img src="online-shot-upload.jpg" alt="MY RUPPELL 영상 올리기 화면" width="800" height="1000" loading="lazy"><figcaption><b>영상 올리기</b><span>MY RUPPELL에 연습 영상을 올립니다</span></figcaption></figure></li>
+      <li><figure><img src="online-shot-tool.jpg" alt="영상 분석 화면. 라이더 몸에 뼈대 선이 그려져 있고 아래에 재생 단추가 있다" width="800" height="1000" loading="lazy"><figcaption><b>느린 재생</b><span>헤드 코치가 한 장면씩 넘기며 동작을 봅니다</span></figcaption></figure></li>
+      <li><figure><img src="online-shot-lines.jpg" alt="라이더 몸에 뼈대 선과 시선 방향 선이 그려진 장면" width="800" height="1000" loading="lazy"><figcaption><b>뼈대와 시선</b><span>몸 뼈대와 시선 방향을 선으로 그려 고칠 자세를 찾습니다</span></figcaption></figure></li>
+    </ul>
   </div></section>
 
   <section class="sec"><div class="in">

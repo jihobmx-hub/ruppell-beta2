@@ -73,7 +73,7 @@ img{display:block}
 .fl{display:flex;flex-direction:column;gap:8px}
 .fl>span,legend{font-size:15px;font-weight:700;padding:0}
 .fl small{color:var(--muted);font-weight:500;margin-left:4px}
-input[type=text],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:2px;background:var(--panel);color:var(--white);font:500 16px/1.5 var(--f)}
+input[type=text],input[type=password],input[type=tel],input[type=number],input[type=date],select,textarea{width:100%;min-height:48px;padding:10px 12px;border:0;border-radius:2px;background:var(--panel);color:var(--white);font:500 16px/1.5 var(--f)}
 textarea{min-height:96px;resize:vertical}
 input::placeholder,textarea::placeholder{color:var(--muted)}
 input[type=file]{color:var(--ice);font:500 14px/1.5 var(--f);max-width:100%}
@@ -145,3 +145,5 @@ a.item:hover{background:var(--panel)}
 .fbk b{color:var(--muted)}
 .step>i:only-child{font-style:normal;font-weight:700}
 .stu .nm .mini{background:none;border:0;padding:0;color:var(--muted);font:inherit;font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:700;color:var(--ice)}
+.fld input{font-size:22px;letter-spacing:.3em}
